@@ -3092,10 +3092,6 @@ function BuffTrigger.Add(data)
   for triggernum, triggerData in ipairs(data.triggers) do
     local trigger = triggerData.trigger
     if trigger.type == "aura2" then
-
-      trigger.unit = trigger.unit or "player"
-      trigger.debuffType = trigger.debuffType or "HELPFUL"
-
       local combineMode = "showOne"
       local perUnitMode
 
@@ -3132,7 +3128,7 @@ function BuffTrigger.Add(data)
       end
 
       local showIfInvalidUnit
-      if trigger.unit ~= "player" and not IsGroupTrigger(trigger) then
+      if (trigger.unit or "player") ~= "player" and not IsGroupTrigger(trigger) then
         showIfInvalidUnit = trigger.unitExists or false
       end
       local effectiveUseGroupCount = IsGroupTrigger(trigger) and trigger.useGroup_count
@@ -3220,14 +3216,14 @@ function BuffTrigger.Add(data)
         unit = "group"
         groupSubType = "party"
       else
-        unit = trigger.unit
+        unit = trigger.unit or "player"
       end
 
       local triggerInformation = {
         auranames = names,
         auraspellids = auraspellids,
         unit = unit,
-        debuffType = trigger.debuffType,
+        debuffType = trigger.debuffType or "HELPFUL",
         ownOnly = trigger.ownOnly,
         combineMode = combineMode,
         perUnitMode = perUnitMode,

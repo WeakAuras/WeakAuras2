@@ -1086,3 +1086,19 @@ function Private.UnloadConditions(uid)
   CancelTimers(uid)
   Private.UnregisterForGlobalConditions(uid);
 end
+
+do
+  local tm = Private.TreeMatcher
+  local isLeaf = function(t)
+    return t.trigger ~= -2
+  end
+
+  local conditionLeafMatcher =
+         {tm.literal("conditions"), tm.any(), tm.literal("check"),
+          tm.either({tm.assert(isLeaf)},
+                    {tm.onceOrMore({tm.literal("checks"), tm.any()}), tm.assert(isLeaf)})}
+
+  function Private.MatcherForEachConditionCheck()
+    return conditionLeafMatcher
+  end
+end

@@ -14,7 +14,7 @@ local function createOptions(parentData, data, index, subIndex)
   end
 
   local hiddenGlowExtra = function()
-    return OptionsPrivate.IsCollapsed("glow", "glow", "glowextra" .. index, true);
+    return OptionsPrivate.Private.IsCollapsed(nil, "glow", "glowextra" .. index, true);
   end
 
   local options = {
@@ -98,14 +98,14 @@ local function createOptions(parentData, data, index, subIndex)
       width = WeakAuras.doubleWidth,
       order = 4,
       image = function()
-        local collapsed = OptionsPrivate.IsCollapsed("glow", "glow", "glowextra" .. index, true);
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "glow", "glowextra" .. index, true);
         return collapsed and "collapsed" or "expanded"
       end,
       imageWidth = 15,
       imageHeight = 15,
       func = function(info, button)
-        local collapsed = OptionsPrivate.IsCollapsed("glow", "glow", "glowextra" .. index, true);
-        OptionsPrivate.SetCollapsed("glow", "glow", "glowextra" .. index, not collapsed);
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "glow", "glowextra" .. index, true);
+        OptionsPrivate.Private.SetCollapsed(nil, "glow", "glowextra" .. index, not collapsed);
       end,
       arg = {
         expanderName = "glow" .. index .. "#" .. subIndex

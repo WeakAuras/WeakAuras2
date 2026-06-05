@@ -13,7 +13,7 @@ local replaceValuesFuncs = OptionsPrivate.commonOptions.replaceValuesFuncs
 local disabledAll = OptionsPrivate.commonOptions.CreateDisabledAll("trigger")
 local hiddenAll = OptionsPrivate.commonOptions.CreateHiddenAll("trigger")
 local getAll = OptionsPrivate.commonOptions.CreateGetAll("trigger")
-local setAll = OptionsPrivate.commonOptions.CreateSetAll("trigger", getAll)
+local setAll = OptionsPrivate.commonOptions.CreateSetAllTimeMachine("trigger", getAll)
 local executeAll = OptionsPrivate.commonOptions.CreateExecuteAll("trigger")
 
 local flattenRegionOptions = OptionsPrivate.commonOptions.flattenRegionOptions
@@ -55,8 +55,12 @@ local function GetGlobalOptions(data)
         end
       end,
       set = function(info, v)
-        data.triggers.disjunctive = v;
-        WeakAuras.Add(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", "disjunctive" },
+          payload = v
+        })
       end
     },
     -- custom trigger combiner text editor added below
@@ -77,9 +81,13 @@ local function GetGlobalOptions(data)
         return data.triggers.activeTriggerMode or OptionsPrivate.Private.trigger_modes.first_active;
       end,
       set = function(info, v)
-        data.triggers.activeTriggerMode = v;
-        WeakAuras.Add(data);
-        WeakAuras.UpdateThumbnail(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", "activeTriggerMode" },
+          payload = v,
+          effects = { "updateThumbnail"}
+        })
       end,
       hidden = function() return #data.triggers <= 1 end
     }
@@ -88,7 +96,7 @@ local function GetGlobalOptions(data)
   local function hideTriggerCombiner()
     return not (data.triggers.disjunctive == "custom")
   end
-  OptionsPrivate.commonOptions.AddCodeOption(globalTriggerOptions, data, L["Custom"], "custom_trigger_combination", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-activation",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(globalTriggerOptions, data, L["Custom"], "custom_trigger_combination", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-activation",
                           2.4, hideTriggerCombiner, {"triggers", "customTriggerLogic"}, false);
 
   return {
@@ -96,7 +104,7 @@ local function GetGlobalOptions(data)
   }
 end
 
-local collapsedId = {}
+
 local maxTriggerNumForExpand = 0
 
 local function AddOptions(allOptions, data)
@@ -130,19 +138,33 @@ local function AddOptions(allOptions, data)
       name = L["Add Trigger"],
       order = 1,
       func = function()
-        tinsert(data.triggers,
-          {
-            trigger =
-            {
-              type = "aura2"
-            },
-            untrigger = {
+        --- @type actionRecord[]
+        local records = {}
+        tinsert(records, {
+          uid = data.uid,
+          actionType = "insert",
+          path = {"triggers"},
+          payload = {
+            value = {
+              trigger = {
+                type = "aura2"
+              },
             }
-          })
-        WeakAuras.Add(data)
-        OptionsPrivate.SetCollapsed(collapsedId, "trigger", #data.triggers, false)
-        maxTriggerNumForExpand = max(maxTriggerNumForExpand, #data.triggers)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+          }
+        })
+
+        tinsert(records, {
+          actionType = "collapseSet",
+          payload = {
+            namespace = "trigger",
+            path = #data.triggers + 1,
+            value = false
+          }
+        })
+
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
+
+        maxTriggerNumForExpand = max(maxTriggerNumForExpand, #data.triggers + 1)
       end
     },
     pasteTrigger = {
@@ -155,10 +177,21 @@ local function AddOptions(allOptions, data)
       end,
       func = function(info, button, secondCall)
         if not secondCall then
+          ---@type actionRecord[]
           local records = {}
           for child in OptionsPrivate.Private.TraverseLeafsOrAura(OptionsPrivate.GetPickedDisplay()) do
             local triggernum = #child.triggers + 1
-            OptionsPrivate.SetCollapsed(collapsedId, "trigger", triggernum, false)
+
+            tinsert(records, {
+              actionType = "collapseSet",
+              payload = {
+                id = nil,
+                namespace = "trigger",
+                path = triggernum,
+                value = false
+              }
+            })
+
             maxTriggerNumForExpand = max(maxTriggerNumForExpand, triggernum)
             tinsert(records, {
               uid = child.uid,
@@ -221,101 +254,141 @@ function OptionsPrivate.GetTriggerOptions(data)
   return triggerOptions
 end
 
-local function DeleteConditionsForTriggerHandleSubChecks(checks, triggernum)
-  for _, check in ipairs(checks) do
-    if (check.trigger == triggernum) then
-      check.trigger = nil;
-    end
-
-    if (check.trigger and check.trigger > triggernum) then
-      check.trigger = check.trigger - 1;
-    end
-
-    if (check.checks) then
-      DeleteConditionsForTriggerHandleSubChecks(check.checks, triggernum);
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeConditionsForDeleteTrigger(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check.trigger == triggernum then
+      local p = CopyTable(path)
+      tinsert(p, "trigger")
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = p,
+        payload = nil
+      })
+    elseif check.trigger and check.trigger > triggernum then
+      local p = CopyTable(path)
+      tinsert(p, "trigger")
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = p,
+        payload = check.trigger - 1
+      })
     end
   end
+
+  local matcher = OptionsPrivate.Private.MatcherForEachConditionCheck()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
-local function DeleteConditionsForTrigger(data, triggernum)
-  for _, condition in ipairs(data.conditions) do
-    if (condition.check and condition.check.trigger == triggernum) then
-      condition.check.trigger = nil;
-    end
-
-    if (condition.check and condition.check.trigger and condition.check.trigger > triggernum) then
-      condition.check.trigger = condition.check.trigger - 1;
-    end
-
-    if (condition.check and condition.check.checks) then
-      DeleteConditionsForTriggerHandleSubChecks(condition.check.checks, triggernum)
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeConditionsForDuplicateTrigger(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check.trigger and check.trigger > triggernum then
+      local p = CopyTable(path)
+      tinsert(p, "trigger")
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = p,
+        payload = check.trigger + 1
+      })
     end
   end
+
+  local matcher = OptionsPrivate.Private.MatcherForEachConditionCheck()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
-local function FixUpProgressSourceAfterDelete(data, triggernum)
-  local function FixUpProgressSource(data)
-    if data.progressSource then
-      local trigger, property = unpack(data.progressSource)
-      if trigger > triggernum then
-        data.progressSource = {trigger - 1, property}
-      end
+
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeConditionsForTriggerDown(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check.trigger and check.trigger == triggernum then
+      local p = CopyTable(path)
+      tinsert(p, "trigger")
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = p,
+        payload = triggernum + 1
+      })
+    elseif check.trigger and check.trigger == triggernum + 1 then
+      local p = CopyTable(path)
+      tinsert(p, "trigger")
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = p,
+        payload = triggernum
+      })
     end
   end
 
-  FixUpProgressSource(data)
-
-  for _, subRegionData in ipairs(data.subRegions) do
-    FixUpProgressSource(subRegionData)
-  end
+  local matcher = OptionsPrivate.Private.MatcherForEachConditionCheck()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
-local function moveTriggerDownConditionCheck(check, i)
-  if (check.trigger == i) then
-    check.trigger = i + 1;
-  elseif (check.trigger == i  + 1) then
-    check.trigger = i;
-  end
-  if (check.checks) then
-    for _, subCheck in ipairs(check.checks) do
-      moveTriggerDownConditionCheck(subCheck, i);
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeProgressSourceForTriggerDown(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check[1] == triggernum then
+      local payload = CopyTable(check)
+      payload[1] = triggernum + 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    elseif check[1] == triggernum + 1 then
+      local payload = CopyTable(check)
+      payload[1] = triggernum
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
     end
   end
+
+  local matcher = OptionsPrivate.Private.MatcherForEachProgressSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
---- @type fun(data: auraData, i: number) : boolean
+---@type fun(data: auraData, i: number): boolean
 local function moveTriggerDownImpl(data, i)
   if (i < 1 or i >= #data.triggers) then
     return false;
   end
-  data.triggers[i], data.triggers[i + 1] = data.triggers[i + 1], data.triggers[i]
-  for _, condition in ipairs(data.conditions) do
-    moveTriggerDownConditionCheck(condition.check, i);
-  end
+  ---@type actionRecord[]
+  local records = {{
+    uid = data.uid,
+    actionType = "swap",
+    path = {"triggers"},
+    payload = {i, i + 1}
+  }}
 
-  local function fixUpProgressSource(data)
-    if data.progressSource then
-      local trigger, property = unpack(data.progressSource)
-      if trigger == i then
-        data.progressSource = {i + 1, property}
-      elseif trigger == i + 1 then
-        data.progressSource = {i, property}
-      end
-    end
-  end
+  ChangeConditionsForTriggerDown(records, data, i)
+  ChangeProgressSourceForTriggerDown(records, data, i)
 
-  fixUpProgressSource(data)
+  tinsert(records, {
+    actionType = "collapseMoveDown",
+    payload = {
+      namespace = "trigger",
+      path = {i},
+    }
+  })
 
-  for _, subRegionData in ipairs(data.subRegions) do
-    fixUpProgressSource(subRegionData)
-  end
-
+  OptionsPrivate.Private.TimeMachine:AppendMany(records)
   return true;
 end
 
 function OptionsPrivate.ClearTriggerExpandState()
   for i = 1, maxTriggerNumForExpand do
-    OptionsPrivate.SetCollapsed(collapsedId, "trigger", i, nil)
+    OptionsPrivate.Private.SetCollapsed(nil, "trigger", i, nil)
   end
   maxTriggerNumForExpand = 0
 end
@@ -325,6 +398,9 @@ function OptionsPrivate.GetTriggerTitle(data, triggernum)
     local trigger = data.triggers[triggernum].trigger
     if trigger then
       local event_prototype = OptionsPrivate.Private.event_prototypes[trigger.event]
+      if not event_prototype then
+        return L["Trigger %i: %s"]:format(triggernum, L["Unknown Trigger Type"])
+      end
       local triggerType = trigger.type
       local name
       if triggerType == "aura2" then
@@ -340,19 +416,64 @@ function OptionsPrivate.GetTriggerTitle(data, triggernum)
   return L["Trigger %i"]:format(triggernum)
 end
 
-local triggerDeleteDialogOpen = false
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check[1] == triggernum then
+      local payload = CopyTable(check)
+      payload[1] = nil
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    elseif check[1] and check[1] > triggernum then
+      local payload = CopyTable(check)
+      payload[1] = check[1] - 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    end
+  end
+
+  local matcher = OptionsPrivate.Private.MatcherForEachProgressSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
+end
+
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeProgressSourceForDuplicateTrigger(records, data, triggernum)
+  local createRecord = function(check, path)
+    if check[1] and check[1] > triggernum then
+      local payload = CopyTable(check)
+      payload[1] = check[1] + 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    end
+  end
+
+  local matcher = OptionsPrivate.Private.MatcherForEachProgressSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
+end
 
 function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
   options.__title = OptionsPrivate.GetTriggerTitle(data, triggernum)
   options.__order = triggernum * 10
   options.__collapsed = #data.triggers > 1
   options.__isCollapsed = function()
-    return OptionsPrivate.IsCollapsed(collapsedId, "trigger", triggernum, #data.triggers > 1)
+    return OptionsPrivate.Private.IsCollapsed(nil, "trigger", triggernum, #data.triggers > 1)
   end
   options.__setCollapsed = function(info, button, secondCall)
     if not secondCall then
-      local isCollapsed = OptionsPrivate.IsCollapsed(collapsedId, "trigger", triggernum, #data.triggers > 1)
-      OptionsPrivate.SetCollapsed(collapsedId, "trigger", triggernum, not isCollapsed)
+      local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "trigger", triggernum, #data.triggers > 1)
+      OptionsPrivate.Private.SetCollapsed(nil, "trigger", triggernum, not isCollapsed)
       maxTriggerNumForExpand = max(maxTriggerNumForExpand, triggernum)
     end
   end
@@ -362,11 +483,7 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
       return triggernum < 2
     end,
     func = function()
-      if (moveTriggerDownImpl(data, triggernum - 1)) then
-        WeakAuras.Add(data);
-        OptionsPrivate.MoveCollapseDataUp(collapsedId, "trigger", {triggernum})
-        WeakAuras.ClearAndUpdateOptions(data.id);
-      end
+      moveTriggerDownImpl(data, triggernum - 1)
     end
   }
   options.__down =
@@ -375,18 +492,38 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
       return triggernum == #data.triggers
     end,
     func = function()
-      if (moveTriggerDownImpl(data, triggernum)) then
-        WeakAuras.Add(data);
-        OptionsPrivate.MoveCollapseDataDown(collapsedId, "trigger", {triggernum})
-        WeakAuras.ClearAndUpdateOptions(data.id);
-      end
+      moveTriggerDownImpl(data, triggernum)
     end
   }
   options.__duplicate = function()
-    local trigger = CopyTable(data.triggers[triggernum])
-    tinsert(data.triggers, trigger)
-    WeakAuras.Add(data)
-    WeakAuras.ClearAndUpdateOptions(data.id)
+    if #data.triggers >= triggernum then
+      --- @type actionRecord[]
+      local records = {}
+      local trigger = CopyTable(data.triggers[triggernum])
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "insert",
+        path = {"triggers"},
+        payload = {
+          index = triggernum + 1,
+          value = trigger
+        }
+      })
+      ChangeConditionsForDuplicateTrigger(records, data, triggernum)
+      ChangeProgressSourceForDuplicateTrigger(records, data, triggernum)
+
+      local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "trigger", {triggernum})
+      tinsert(records, {
+        actionType = "collapseInsert",
+        payload = {
+          namespace = "trigger",
+          path = {triggernum  + 1},
+          value = isCollapsed
+        }
+      })
+
+      OptionsPrivate.Private.TimeMachine:AppendMany(records)
+    end
   end
   options.__copy = {
     disabled = function()
@@ -404,50 +541,28 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
       return #data.triggers == 1
     end,
     func = function(...)
-      if triggerDeleteDialogOpen then
-        -- This function is called multiple times if multiple auras are selected
-        return
-      end
+      if #data.triggers > 1 and #data.triggers >= triggernum then
+        --- @type actionRecord[]
+        local records = {}
+        tinsert(records, {
+            uid = data.uid,
+            actionType = "remove",
+            path = {"triggers"},
+            payload = triggernum
+        })
 
-      local canDelete = false
-      -- Since we want to handle all selected auras in one dialog, we have to iterate over GetPickedDisplay
-      local picked = OptionsPrivate.GetPickedDisplay()
-      for child in OptionsPrivate.Private.TraverseLeafsOrAura(picked) do
-        if #child.triggers > 1 and #child.triggers >= triggernum then
-          canDelete = true
-          break;
-        end
-      end
+        ChangeConditionsForDeleteTrigger(records, data, triggernum)
+        ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
 
-      if canDelete then
-        StaticPopupDialogs["WEAKAURAS_CONFIRM_TRIGGER_DELETE"] = {
-          text = L["You are about to delete a trigger. |cFFFF0000This cannot be undone!|r Would you like to continue?"],
-          button1 = L["Delete"],
-          button2 = L["Cancel"],
-          OnAccept = function()
-            for child in OptionsPrivate.Private.TraverseLeafsOrAura(picked) do
-              if #child.triggers > 1 and #child.triggers >= triggernum then
-                tremove(child.triggers, triggernum)
-                DeleteConditionsForTrigger(child, triggernum)
-                FixUpProgressSourceAfterDelete(child, triggernum)
-                WeakAuras.Add(child)
-                OptionsPrivate.RemoveCollapsed(collapsedId, "trigger", {triggernum})
-                OptionsPrivate.ClearOptions(child.id)
-              end
-            end
+        tinsert(records, {
+          actionType = "collapseRemove",
+          payload = {
+            namespace = "trigger",
+            path = {triggernum}
+          }
+        })
 
-            WeakAuras.FillOptions()
-            triggerDeleteDialogOpen = false
-          end,
-          OnCancel = function()
-            triggerDeleteDialogOpen = false
-          end,
-          showAlert = true,
-          whileDead = true,
-          preferredindex = 4,
-        }
-        triggerDeleteDialogOpen = true
-        StaticPopup_Show("WEAKAURAS_CONFIRM_TRIGGER_DELETE")
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
       end
     end
   }

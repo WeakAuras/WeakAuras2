@@ -22,7 +22,7 @@ local TimeMachine = {
   changes = {},
   ---@type table<actionType, Action>
   actions = {},
-  ---@type table<string, {idempotent: boolean, func: function}>
+  ---@type table<string, {idempotent: boolean, globalIdempotent: boolean, func: function}>
   effects = {},
   index = 0,
   sub = Private.CreateSubscribableObject(),
@@ -42,9 +42,9 @@ Private.TimeMachine = TimeMachine
 ---@field autoEffects? effectType[]
 
 ---@class actionRecord
----@field uid uid
+---@field uid? uid
 ---@field actionType actionType
----@field path keyPath
+---@field path? keyPath
 ---@field payload any
 ---@field effects? effectType[]
 ---@field suppressAutoEffects? table<effectType, boolean>
@@ -82,26 +82,49 @@ local function copy(tbl, key)
   end
 end
 
----@type fun(self: self, tag: effectType, func: fun(uid:uid, data: auraData), idempotent?: boolean)
-function TimeMachine:RegisterEffect(tag, func, idempotent)
+---@type fun(self: self, tag: effectType, func: fun(uid:uid, data: auraData), priority: number, idempotent?: boolean, globalIdempotent?: boolean)
+function TimeMachine:RegisterEffect(tag, func, priority, idempotent, globalIdempotent)
   if self.effects[tag] then
     error("Effect already registered: " .. tag)
   end
+  if globalIdempotent and not idempotent then
+    error("Global Idempotent Effect must be idempotent for effect:", tag)
+  end
   self.effects[tag] = {
-    idempotent = idempotent,
-    func = func
+    idempotent = idempotent and true or false,
+    globalIdempotent = globalIdempotent and true or false,
+    func = func,
+    priority = priority
   }
 end
 
+-- Auto Effect on all actions (except none)
 TimeMachine:RegisterEffect("add", function(uid, data)
   Private.Add(data)
-end, true)
+end, 1, true)
 
+-- Auto Effect on all actions (except none)
 TimeMachine:RegisterEffect("options_cu", function(uid, data)
   if WeakAuras.IsOptionsOpen() then
     WeakAuras.ClearOptions(data.id)
   end
-end, true)
+end, 2, true)
+
+-- Special Effect added on specific changes for ScanForLoads
+TimeMachine:RegisterEffect("load", function(uid, data)
+   Private.ScanForLoads({[data.id] = true}, true);
+end, 3, true)
+
+-- Special Effect added on specifc changes for SortDisplayButtons
+TimeMachine:RegisterEffect("sortDisplayButtons", function()
+  if WeakAuras.IsOptionsOpen() then
+    WeakAuras.SortDisplayButtons(nil, true)
+  end
+end, 4, true, true)
+
+TimeMachine:RegisterEffect("updateThumbnail", function(uid, data)
+  WeakAuras.UpdateThumbnail(Private.GetDataByUID(uid))
+end, 5, true)
 
 TimeMachine.sub:AddSubscriber("Step", {
   Step = function()
@@ -214,6 +237,98 @@ TimeMachine:RegisterAction("move",
   {"add", "options_cu"}
 )
 
+TimeMachine:RegisterAction("collapseSet",
+  function(data, path, payload)
+    Private.SetCollapsed(payload.id, payload.namespace, payload.path, payload.value)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    newPayload.value = Private.IsCollapsed(payload.id, payload.namespace, payload.path)
+    return 'collapseSet', path, newPayload
+  end,
+  {}
+)
+
+TimeMachine:RegisterAction("collapseInsert",
+  function(data, path, payload)
+    Private.InsertCollapsed(payload.id, payload.namespace, payload.path, payload.value)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    return 'collapseRemove', path, newPayload
+  end,
+  {}
+)
+
+TimeMachine:RegisterAction("collapseRemove",
+  function(data, path, payload)
+    Private.RemoveCollapsed(payload.id, payload.namespace, payload.path)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    newPayload.value = Private.IsCollapsed(payload.id, payload.namespace, payload.path)
+    return 'collapseInsert', path, newPayload
+  end,
+  {}
+)
+
+TimeMachine:RegisterAction("collapseMoveDown",
+  function(data, path, payload)
+    Private.MoveCollapseDataDown(payload.id, payload.namespace, payload.path)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    return 'collapseMoveDown', path, newPayload
+  end,
+  {}
+)
+
+TimeMachine:RegisterAction("collapseMoveUp",
+  function(data, path, payload)
+    Private.MoveCollapseDataUp(payload.id, payload.namespace, payload.path)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    return 'collapseMoveUp', path, newPayload
+  end,
+  {}
+)
+
+TimeMachine:RegisterAction("collapseSetData",
+  function(data, path, payload)
+    Private.SetCollapsedData(payload.id, payload.namespace, payload.value)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    return 'collapseResetData', path, newPayload
+  end
+)
+
+TimeMachine:RegisterAction("collapseResetData",
+  function(data, path, payload)
+    Private.ResetCollapsedData(payload.id, payload.namespace)
+  end,
+  function(data, path, payload)
+    local newPayload = CopyTable(payload)
+    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+    newPayload.id = payload.id
+    newPayload.value = Private.GetCollpasedData(payload.id, payload.namespace)
+    return 'collapseResetData', path, newPayload
+  end
+)
+
 ---@param path keyPath
 local function keyPathToString(path)
   if type(path) == 'table' then
@@ -266,7 +381,7 @@ function TimeMachine:Append(record)
   if not inverter then
     error("No inverter for action: " .. record.actionType)
   end
-  local actionType, path, payload = inverter(Private.GetDataByUID(record.uid), record.path, record.payload)
+  local actionType, path, payload = inverter(record.uid and Private.GetDataByUID(record.uid) or nil, record.path, record.payload)
   ---@type actionRecord
   local inverseRecord = {
     uid = record.uid,
@@ -333,22 +448,24 @@ function TimeMachine:Commit(instant)
 end
 
 ---@param records actionRecord[]
----@param delayedEffects? table<uid, table<effectType, boolean>>
----@return {uid: uid, effect: effectType}[]?
-function TimeMachine:Apply(records, delayedEffects)
+---@param delayedEffects table<uid, table<effectType, boolean>>
+---@param globalDelayedEffects table<effectType, boolean>
+function TimeMachine:Apply(records, delayedEffects, globalDelayedEffects)
   for _, record in ipairs(records) do
     local action = self.actions[record.actionType]
     if not action then
       error("No action for actionType: " .. record.actionType)
     end
-    local data = Private.GetDataByUID(record.uid)
+    local data = record.uid and Private.GetDataByUID(record.uid) or nil
     action.actor(data, record.path, record.payload)
     if action.autoEffects or record.effects then
       ---@type effectType[]
       local effects = {}
       if action.autoEffects then
         for _, effect in ipairs(action.autoEffects) do
-          if not record.suppressAutoEffects or not record.suppressAutoEffects[effect] then
+          if record.suppressAutoEffects and record.suppressAutoEffects[effect] then
+            -- Skipping effect
+          else
             table.insert(effects, effect)
           end
         end
@@ -361,26 +478,65 @@ function TimeMachine:Apply(records, delayedEffects)
       for _, effectType in ipairs(effects) do
         local effect = self.effects[effectType]
         if not effect then
-          error("No effect for effectType: " .. effect)
+          error("No effect for effectType: " .. effectType)
         end
-        if not delayedEffects or not effect.idempotent then
-          if not record.effects or record.suppressAutoEffects then
-            effect.func(record.uid, data)
+        if effect.idempotent then
+          if effect.globalIdempotent then
+            globalDelayedEffects[effectType] = true
+          else
+            if not record.uid then
+              error("Delayed effect without aura", effectType)
+            end
+            delayedEffects[record.uid] = delayedEffects[record.uid] or {}
+            delayedEffects[record.uid][effectType] = true
           end
         else
-          delayedEffects[record.uid] = delayedEffects[record.uid] or {}
-          delayedEffects[record.uid][effectType] = true
+          effect.func(record.uid, data)
         end
       end
     end
   end
-  return delayedEffects
+end
+
+---@param delayedEffects table<uid, table<effectType, boolean>>
+---@param globalDelayedEffects table<effectType, boolean>
+function TimeMachine:RunDelayedEffects(delayedEffects, globalDelayedEffects)
+  for uid, effectTypes in pairs(delayedEffects) do
+    ---@type effectType[]
+    local sortedEffects = {}
+    for effectType in pairs(effectTypes) do
+      tinsert(sortedEffects, effectType)
+    end
+    table.sort(sortedEffects, function(a, b)
+      return self.effects[a].priority < self.effects[b].priority
+    end)
+
+    for _, effectType in ipairs(sortedEffects) do
+      local data = Private.GetDataByUID(uid)
+      local effect = self.effects[effectType]
+      if not effect then
+        error("No effect for effectType: " .. effectType)
+      end
+      effect.func(uid, data)
+    end
+  end
+
+  for effectType in pairs(globalDelayedEffects) do
+    local effect = self.effects[effectType]
+    if not effect then
+      error("No effect for effectType: " .. effectType)
+    end
+    effect.func()
+  end
+
 end
 
 function TimeMachine:StepForward()
   if self.index < #self.changes then
     self.index = self.index + 1
-    self:Apply(self.changes[self.index].forward)
+    local delayedEffects, globalDelayedEffects = {}, {}
+    self:Apply(self.changes[self.index].forward, delayedEffects, globalDelayedEffects)
+    self:RunDelayedEffects(delayedEffects, globalDelayedEffects)
     if self.sub:HasSubscribers("Step") then
       self.sub:Notify("Step", self.index)
     end
@@ -389,7 +545,9 @@ end
 
 function TimeMachine:StepBackward()
   if self.index > 0 then
-    self:Apply(self.changes[self.index].backward)
+    local delayedEffects, globalDelayedEffects = {}, {}
+    self:Apply(self.changes[self.index].backward, delayedEffects, globalDelayedEffects)
+    self:RunDelayedEffects(delayedEffects, globalDelayedEffects)
     self.index = self.index - 1
     if self.sub:HasSubscribers("Step") then
       self.sub:Notify("Step", self.index)

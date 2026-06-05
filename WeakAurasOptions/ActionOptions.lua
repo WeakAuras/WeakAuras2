@@ -1240,11 +1240,11 @@ function OptionsPrivate.GetActionOptions(data)
                           5, function() return not (data.actions.start.do_message and (OptionsPrivate.Private.ContainsCustomPlaceHolder(data.actions.start.message) or (data.actions.start.message_type == "WHISPER" and OptionsPrivate.Private.ContainsCustomPlaceHolder(data.actions.start.message_dest)))) end, {"actions", "start", "message_custom"}, false);
 
   local startHidden = function()
-    return OptionsPrivate.IsCollapsed("format_option", "actions", "start_message", true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "actions", "start_message", true)
   end
 
   local startSetHidden = function(hidden)
-    OptionsPrivate.SetCollapsed("format_option", "actions", "start_message", hidden)
+    OptionsPrivate.Private.SetCollapsed(nil, "actions", "start_message", hidden)
   end
 
   local startGet = function(key)
@@ -1303,11 +1303,11 @@ function OptionsPrivate.GetActionOptions(data)
                           25, function() return not (data.actions.finish.do_message and (OptionsPrivate.Private.ContainsCustomPlaceHolder(data.actions.finish.message) or (data.actions.finish.message_type == "WHISPER" and OptionsPrivate.Private.ContainsCustomPlaceHolder(data.actions.finish.message_dest)))) end, {"actions", "finish", "message_custom"}, false);
 
   local finishHidden = function()
-    return OptionsPrivate.IsCollapsed("format_option", "actions", "finish_message", true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "actions", "finish_message", true)
   end
 
   local finishSetHidden = function(hidden)
-    OptionsPrivate.SetCollapsed("format_option", "actions", "finish_message", hidden)
+    OptionsPrivate.Private.SetCollapsed(nil, "actions", "finish_message", hidden)
   end
 
   local finishGet = function(key)

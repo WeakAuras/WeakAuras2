@@ -8,7 +8,7 @@ local L = WeakAuras.L;
 
 local function createOptions(parentData, data, index, subIndex)
   local hiddentickextras = function()
-    return OptionsPrivate.IsCollapsed("subtext", "subtext", "tickextras" .. index, true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "subtext", "tickextras" .. index, true)
   end
   local options = {
     __title = L["Tick %s"]:format(subIndex),
@@ -107,11 +107,11 @@ local function createOptions(parentData, data, index, subIndex)
       width = WeakAuras.doubleWidth,
       order = 7,
       func = function(info, button)
-        local collapsed = OptionsPrivate.IsCollapsed("subtext", "subtext", "tickextras" .. index, true)
-        OptionsPrivate.SetCollapsed("subtext", "subtext", "tickextras" .. index, not collapsed)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "subtext", "tickextras" .. index, true)
+        OptionsPrivate.Private.SetCollapsed(nil, "subtext", "tickextras" .. index, not collapsed)
       end,
       image = function()
-        local collapsed = OptionsPrivate.IsCollapsed("subtext", "subtext", "tickextras" .. index, true)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "subtext", "tickextras" .. index, true)
         return collapsed and "collapsed" or "expanded"
       end,
       imageWidth = 15,

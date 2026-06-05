@@ -32,9 +32,6 @@ OptionsPrivate.savedVars = savedVars;
 OptionsPrivate.expanderAnchors = {}
 OptionsPrivate.expanderButtons = {}
 
-local collapsedOptions = {}
-local collapsed = {} -- magic value
-
 local tempGroup = {
   id = {"tempGroup"},
   regionType = "group",
@@ -491,7 +488,7 @@ function OptionsPrivate.ConfirmDelete(toDelete, parents)
   end
 end
 
-local function AfterScanForLoads()
+local function SortAfterScanForLoads()
   if(frame) then
     if (frame:IsVisible()) then
       OptionsPrivate.SortDisplayButtons(nil, true);
@@ -526,7 +523,7 @@ local function OnAboutToDelete(event, uid, id, parentUid, parentId)
     displayButtons[id] = nil;
   end
 
-  collapsedOptions[id] = nil
+  OptionsPrivate.Private.ResetCollapsedData(id)
 end
 
 local function OnRename(event, uid, oldid, newid)
@@ -539,8 +536,7 @@ local function OnRename(event, uid, oldid, newid)
 
   OptionsPrivate.displayButtons[newid]:SetTitle(newid);
 
-  collapsedOptions[newid] = collapsedOptions[oldid]
-  collapsedOptions[oldid] = nil
+  OptionsPrivate.Private.RenameCollapsed(oldid, newid)
 
   if(data.controlledChildren) then
     for _, childId in pairs(data.controlledChildren) do
@@ -598,7 +594,7 @@ if not WeakAuras.ToggleOptions then
         end
       end)
 
-      OptionsPrivate.Private.callbacks:RegisterCallback("ScanForLoads", AfterScanForLoads)
+      OptionsPrivate.Private.callbacks:RegisterCallback("SortDisplayButtons", SortAfterScanForLoads)
       OptionsPrivate.Private.callbacks:RegisterCallback("AboutToDelete", OnAboutToDelete)
       OptionsPrivate.Private.callbacks:RegisterCallback("RenameFirst", OnRename)
       OptionsPrivate.Private.OpenUpdate = OptionsPrivate.OpenUpdate
@@ -914,6 +910,10 @@ function WeakAuras.ClearAndUpdateOptions(id, clearChildren)
   frame:ClearAndUpdateOptions(id, clearChildren)
 end
 
+function WeakAuras.SortDisplayButtons(filter, overrideReset)
+  OptionsPrivate.SortDisplayButtons(filter, overrideReset)
+end
+
 function OptionsPrivate.ClearOptions(id)
   frame:ClearOptions(id)
 end
@@ -981,7 +981,7 @@ end
 
 function WeakAuras.NewDisplayButton(data, massEdit)
   local id = data.id;
-  OptionsPrivate.Private.ScanForLoads({[id] = true});
+  OptionsPrivate.Private.ScanForLoads({[id] = true}, true);
   EnsureDisplayButton(db.displays[id]);
   WeakAuras.UpdateThumbnail(db.displays[id]);
   frame.buttonsScroll:AddChild(displayButtons[id]);
@@ -1025,7 +1025,10 @@ end
 local previousFilter;
 local pendingUpdateButtons = {}
 local pendingInstallButtons = {}
-function OptionsPrivate.SortDisplayButtons(filter, overrideReset, id)
+
+---@param filter string?
+---@param overrideReset boolean?
+function OptionsPrivate.SortDisplayButtons(filter, overrideReset)
   if (OptionsPrivate.Private.IsOptionsProcessingPaused()) then
     return;
   end
@@ -2016,172 +2019,7 @@ function WeakAuras.NewAura(sourceData, regionType, targetId)
 end
 
 
-function OptionsPrivate.ResetCollapsed(id, namespace)
-  if id then
-    if namespace and collapsedOptions[id] then
-      collapsedOptions[id][namespace] = nil
-    else
-      collapsedOptions[id] = nil
-    end
-  end
-end
 
-function OptionsPrivate.IsCollapsed(id, namespace, path, default)
-  local tmp = collapsedOptions[id]
-  if tmp == nil then return default end
-
-  tmp = tmp[namespace]
-  if tmp == nil then return default end
-
-  if type(path) ~= "table" then
-    tmp = tmp[path]
-  else
-    for _, key in ipairs(path) do
-      tmp = tmp[key]
-      if tmp == nil or tmp[collapsed] then
-        break
-      end
-    end
-  end
-  if tmp == nil or tmp[collapsed] == nil then
-    return default
-  else
-    return tmp[collapsed]
-  end
-end
-
-function OptionsPrivate.SetCollapsed(id, namespace, path, v)
-  collapsedOptions[id] = collapsedOptions[id] or {}
-  collapsedOptions[id][namespace] = collapsedOptions[id][namespace] or {}
-  if type(path) ~= "table" then
-    collapsedOptions[id][namespace][path] = collapsedOptions[id][namespace][path] or {}
-    collapsedOptions[id][namespace][path][collapsed] = v
-  else
-    local tmp = collapsedOptions[id][namespace] or {}
-    for _, key in ipairs(path) do
-      tmp[key] = tmp[key] or {}
-      tmp = tmp[key]
-    end
-    tmp[collapsed] = v
-  end
-end
-
-function OptionsPrivate.MoveCollapseDataUp(id, namespace, path)
-  collapsedOptions[id] = collapsedOptions[id] or {}
-  collapsedOptions[id][namespace] = collapsedOptions[id][namespace] or {}
-  if type(path) ~= "table" then
-    collapsedOptions[id][namespace][path], collapsedOptions[id][namespace][path - 1]
-      = collapsedOptions[id][namespace][path - 1], collapsedOptions[id][namespace][path]
-  else
-    local tmp = collapsedOptions[id][namespace]
-    local lastKey = tremove(path)
-    for _, key in ipairs(path) do
-      tmp[key] = tmp[key] or {}
-      tmp = tmp[key]
-    end
-    tmp[lastKey], tmp[lastKey - 1] = tmp[lastKey - 1], tmp[lastKey]
-  end
-end
-
-function OptionsPrivate.MoveCollapseDataDown(id, namespace, path)
-  collapsedOptions[id] = collapsedOptions[id] or {}
-  collapsedOptions[id][namespace] = collapsedOptions[id][namespace] or {}
-  if type(path) ~= "table" then
-    collapsedOptions[id][namespace][path], collapsedOptions[id][namespace][path + 1]
-      = collapsedOptions[id][namespace][path + 1], collapsedOptions[id][namespace][path]
-  else
-    local tmp = collapsedOptions[id][namespace]
-    local lastKey = tremove(path)
-    for _, key in ipairs(path) do
-      tmp[key] = tmp[key] or {}
-      tmp = tmp[key]
-    end
-    tmp[lastKey], tmp[lastKey + 1] = tmp[lastKey + 1], tmp[lastKey]
-  end
-end
-
-function OptionsPrivate.RemoveCollapsed(id, namespace, path)
-  local data = collapsedOptions[id] and collapsedOptions[id][namespace]
-  if not data then
-    return
-  end
-  local index
-  local maxIndex = 0
-  if type(path) ~= "table" then
-    index = path
-  else
-    index = path[#path]
-    for i = 1, #path - 1 do
-      data = data[path[i]]
-      if not data then
-        return
-      end
-    end
-  end
-  for k in pairs(data) do
-    if k ~= collapsed then
-      maxIndex = max(maxIndex, k)
-    end
-  end
-  while index <= maxIndex do
-    data[index] = data[index + 1]
-    index = index + 1
-  end
-end
-
-function OptionsPrivate.InsertCollapsed(id, namespace, path, value)
-  local data = collapsedOptions[id] and collapsedOptions[id][namespace]
-  if not data then
-    return
-  end
-  local insertPoint
-  local maxIndex
-  if type(path) ~= "table" then
-    insertPoint = path
-  else
-    insertPoint = path[#path]
-    for i = 1, #path - 1 do
-      data = data[path[i]]
-      if not data then
-        return
-      end
-    end
-  end
-  for k in pairs(data) do
-    if k ~= collapsed and k >= insertPoint then
-      if not maxIndex or k > maxIndex then
-        maxIndex = k
-      end
-    end
-  end
-  if maxIndex then -- may be nil if insertPoint is greater than the max of anything else
-    for i = maxIndex, insertPoint, -1 do
-      data[i + 1] = data[i]
-    end
-  end
-  data[insertPoint] = {[collapsed] = value}
-end
-
-function OptionsPrivate.DuplicateCollapseData(id, namespace, path)
-  collapsedOptions[id] = collapsedOptions[id] or {}
-  collapsedOptions[id][namespace] = collapsedOptions[id][namespace] or {}
-  if type(path) ~= "table" then
-    if (collapsedOptions[id][namespace][path]) then
-      tinsert(collapsedOptions[id][namespace], path + 1, CopyTable(collapsedOptions[id][namespace][path]))
-    end
-  else
-    local tmp = collapsedOptions[id][namespace]
-    local lastKey = tremove(path)
-    for _, key in ipairs(path) do
-      tmp[key] = tmp[key] or {}
-      tmp = tmp[key]
-    end
-
-    if (tmp[lastKey]) then
-      tinsert(tmp, lastKey + 1, CopyTable(tmp[lastKey]))
-    end
-  end
-end
 
 function OptionsPrivate.AddTextFormatOption(input, withHeader, get, addOption, hidden, setHidden,
                                             withoutColor, index, total)

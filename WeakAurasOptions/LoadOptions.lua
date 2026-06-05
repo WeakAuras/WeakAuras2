@@ -13,7 +13,7 @@ local replaceValuesFuncs = OptionsPrivate.commonOptions.replaceValuesFuncs
 local disabledAll = OptionsPrivate.commonOptions.CreateDisabledAll("load")
 local hiddenAll = OptionsPrivate.commonOptions.CreateHiddenAll("load")
 local getAll = OptionsPrivate.commonOptions.CreateGetAll("load")
-local setAll = OptionsPrivate.commonOptions.CreateSetAll("load", getAll)
+local setAll = OptionsPrivate.commonOptions.CreateSetAllTimeMachine("load", getAll)
 
 local ValidateNumeric = WeakAuras.ValidateNumeric;
 
@@ -67,16 +67,22 @@ end
 
 -- Also used by the GenericTrigger
 
-local function getValue(trigger, preCheckField, field, multiEntry, entryNumber, tristate)
-  if preCheckField then
-    if tristate then
-      if trigger[preCheckField] ~= nil then
-        return nil
-      end
-    else
-      if not trigger[preCheckField] then
-        return nil
-      end
+local function getValue(trigger, field, multiEntry, entryNumber)
+  if multiEntry then
+    return type(trigger[field]) == "table" and trigger[field][entryNumber] or nil
+  else
+    return trigger[field] or nil
+  end
+end
+
+local function getValueWithUse(trigger, use, field, multiEntry, entryNumber, tristate)
+  if tristate then
+    if use ~= nil then
+      return nil
+    end
+  else
+    if not use then
+      return nil
     end
   end
   if multiEntry then
@@ -86,43 +92,65 @@ local function getValue(trigger, preCheckField, field, multiEntry, entryNumber, 
   end
 end
 
-local function shiftTable(tbl, pos)
-  local size = #tbl
-  for i = pos, size, 1 do
-    tbl[i] = tbl[i + 1]
-  end
-end
+local loadTimeMachineEffects = {"load", "sortDisplayButtons"}
+local updateThumbnailEffects = {"updateThumbnail"}
 
-local function setValue(trigger, field, value, multiEntry, entryNumber)
+---@type fun(uid: string, triggernum: number, field: string, value: any, multiEntry?: boolean, entryNumber?: number, updateThumbnail?: boolean): actionRecord
+local function setValue(uid, triggernum, field, value, multiEntry, entryNumber, updateThumbnail)
+  local path = triggernum ~= nil and { "triggers", triggernum, "trigger", field } or { "load", field }
+  local timeMachineEffects
+  if triggernum == nil then
+    timeMachineEffects = loadTimeMachineEffects
+  elseif updateThumbnail then
+    timeMachineEffects = updateThumbnailEffects
+  end
+  local actionType = "set"
+  local payload = value
   if multiEntry then
-    if type(trigger[field]) ~= "table" then
-      if trigger[field] == nil then
-        trigger[field] = {}
-      else
-        trigger[field] = { trigger[field] }
-      end
-    end
     if value == "" or value == nil then
-      shiftTable(trigger[field], entryNumber)
+      actionType = "remove"
+      payload = entryNumber
     else
-      trigger[field][entryNumber] = value
+      tinsert(path, entryNumber)
     end
-  else
-    trigger[field] = value
   end
+  return {
+    uid = uid,
+    actionType = actionType,
+    path = path,
+    payload = payload,
+    effects = timeMachineEffects
+  }
 end
 
+---@type fun(prototype: prototypeData, data: auraData, startorder: number, triggernum: number, triggertype: string): table
 function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum, triggertype)
   local trigger
   -- For load options only the hidden property counts, but for the generic trigger
   -- we look at enabled.
   local hiddenProperty = triggertype == "load" and "hidden" or "enable"
+  local timeMachineEffects = triggertype == "load" and loadTimeMachineEffects or nil
+  local basePath = {}
+
+  ---@param base (string | number)[]
+  ---@param ... (string | number)
+  ---@return (string | number)[]
+  local function appendPath(base, ...)
+    local path = CopyTable(base)
+    for i = 1, select("#", ...) do
+      table.insert(path, (select(i, ...)))
+    end
+    return path
+  end
+
   if(data.controlledChildren) then
     trigger = {}
   elseif(triggertype == "load") then
+    basePath = {"load"}
     trigger = data.load;
   elseif data.triggers[triggernum] then
     trigger = data.triggers[triggernum].trigger
+    basePath = {"triggers", triggernum, "trigger"}
   else
     error("Improper argument to OptionsPrivate.ConstructOptions - trigger number not in range");
   end
@@ -133,6 +161,18 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
   local positionsForCollapseAnchor = {}
   for index, arg in pairs(prototype.args) do
     local hidden = nil;
+    local use
+    if arg.name then
+      use = trigger["use_"..arg.name]
+    end
+    if arg.required then
+      if arg.type == "multiselect" and arg.multiNoSingle then
+        use = false
+      else
+        use = true
+      end
+    end
+
     if(type(arg.sortOrder) == "function") then
       arg.sortOrder = arg.sortOrder()
     end
@@ -160,7 +200,6 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
     end
     local name = arg.name;
     local validate = arg.validate;
-    local reloadOptions = arg.reloadOptions or arg.multiEntry ~= nil
     if (name and arg.type == "collapse") then
       options["summary_" .. arg.name] = {
         type = "execute",
@@ -169,15 +208,15 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
         name = type(arg.display) == "function" and arg.display(trigger) or arg.display,
         order = order,
         image = function()
-          local collapsed = OptionsPrivate.IsCollapsed("trigger", name, "", true)
+          local collapsed = OptionsPrivate.Private.IsCollapsed(nil, name, "", true)
           return collapsed and "collapsed" or "expanded"
         end,
         imageWidth = 15,
         imageHeight = 15,
         func = function(info, button, secondCall)
           if not secondCall then
-            local collapsed = OptionsPrivate.IsCollapsed("trigger", name, "", true)
-            OptionsPrivate.SetCollapsed("trigger", name, "", not collapsed)
+            local collapsed = OptionsPrivate.Private.IsCollapsed(nil, name, "", true)
+            OptionsPrivate.Private.SetCollapsed(nil, name, "", not collapsed)
           end
         end,
         arg = {
@@ -188,7 +227,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
 
       isCollapsedFunctions = isCollapsedFunctions or {};
       isCollapsedFunctions[name] = function()
-        return OptionsPrivate.IsCollapsed("trigger", name, "", true);
+        return OptionsPrivate.Private.IsCollapsed(nil, name, "", true);
       end
     elseif name and (hiddenProperty == "hidden" or not arg.hidden) then
       local realname = name;
@@ -208,34 +247,39 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           type = "toggle",
           width = WeakAuras.normalWidth,
           name = function(input)
-            local value = trigger["use_"..realname];
+            local value = use
             if(value == nil) then return arg.display;
             elseif(value == false) then return "|cFFFF0000 "..L["Negator"].." "..arg.display.."|r";
             else return "|cFF00FF00"..arg.display.."|r"; end
           end,
           desc = arg.desc,
           get = function()
-            local value = trigger["use_"..realname];
+            local value = use
             if(value == nil) then return false;
             elseif(value == false) then return "false";
             else return "true"; end
           end,
           set = function(info, v)
+            local path = appendPath(basePath, "use_"..realname)
+            local payload
             if(v) then
-              trigger["use_"..realname] = true;
+              payload = true;
             else
-              local value = trigger["use_"..realname];
+              local value = use
               if(value == false) then
-                trigger["use_"..realname] = nil;
+                payload = nil
               else
-                trigger["use_"..realname] = false
+                payload = false
               end
             end
-            WeakAuras.Add(data);
-            WeakAuras.ClearAndUpdateOptions(data.id)
-            OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-            WeakAuras.UpdateThumbnail(data);
-            OptionsPrivate.SortDisplayButtons(nil, true);
+
+            OptionsPrivate.Private.TimeMachine:Append({
+              uid = data.uid,
+              actionType = "set",
+              path = path,
+              payload = payload,
+              effects = timeMachineEffects
+            })
           end,
           hidden = hidden,
           order = order
@@ -247,7 +291,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           name = arg.display,
           desc = function()
             if arg.multiNoSingle or arg.desc then return arg.desc end
-            local v = trigger["use_"..realname];
+            local v = use
             if(v == true) then
               return L["Multiselect single tooltip"];
             elseif(v == false) then
@@ -257,7 +301,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             end
           end,
           get = function()
-            local value = trigger["use_"..realname];
+            local value = use
             if arg.multiNoSingle then
               if value == nil then
                 return false;
@@ -271,36 +315,44 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             end
           end,
           set = function(info, v)
+            local payload
+            local path = appendPath(basePath, "use_" .. realname)
+            --- @type actionRecord[]
+            local records = {}
             if arg.multiNoSingle then
-              trigger[realname] = trigger[realname] or {};
-              trigger[realname].multi = trigger[realname].multi or {};
               if v == true then
-                trigger["use_"..realname] = false;
+                payload = false
               else
-                trigger["use_"..realname] = nil;
+                payload = nil
               end
             else
               if v then
-                trigger["use_"..realname] = true;
+                payload = true
               else
-                local value = trigger["use_"..realname];
+                local value = use
                 if(value == false) then
-                  trigger["use_"..realname] = nil;
+                  payload = nil
                 else
-                  trigger["use_"..realname] = false
-                  trigger[realname] = trigger[realname] or {};
-                  if(trigger[realname].single) then
-                    trigger[realname].multi = trigger[realname].multi or {};
-                    trigger[realname].multi[trigger[realname].single] = true;
+                  payload = false
+                  if(trigger[realname] and trigger[realname].single) then
+                    tinsert(records, {
+                      uid = data.uid,
+                      actionType = "set",
+                      path = appendPath(basePath, realname, "multi", trigger[realname].single),
+                      payload = true
+                    })
                   end
                 end
               end
             end
-            WeakAuras.Add(data);
-            WeakAuras.ClearAndUpdateOptions(data.id)
-            OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-            WeakAuras.UpdateThumbnail(data);
-            OptionsPrivate.SortDisplayButtons(nil, true);
+            tinsert(records, {
+              uid = data.uid,
+              actionType = "set",
+              path = path,
+              payload = payload,
+              effects = timeMachineEffects
+            })
+            OptionsPrivate.Private.TimeMachine:AppendMany(records)
           end,
           hidden = hidden,
           order = order
@@ -348,14 +400,15 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           order = order,
           hidden = hidden,
           desc = arg.desc,
-          get = function() return trigger["use_"..realname]; end,
+          get = function() return use end,
           set = function(info, v)
-            trigger["use_"..realname] = v;
-            WeakAuras.Add(data);
-            WeakAuras.ClearAndUpdateOptions(data.id)
-            OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-            WeakAuras.UpdateThumbnail(data);
-            OptionsPrivate.SortDisplayButtons(nil, true);
+            OptionsPrivate.Private.TimeMachine:Append({
+              uid = data.uid,
+              actionType = "set",
+              path = appendPath(basePath, "use_"..realname),
+              payload = v,
+              effects = timeMachineEffects
+            })
           end
         };
       end
@@ -371,12 +424,8 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
       if(arg.type == "toggle") then
         options["use_"..name].desc = arg.desc;
       end
+
       if(arg.required) then
-        if arg.type == "multiselect" and arg.multiNoSingle then
-          trigger["use_"..realname] = false
-        else
-          trigger["use_"..realname] = true
-        end
         if not(triggertype) then
           options["use_"..name].disabled = true;
         else
@@ -389,31 +438,39 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
       local countEntries = 0
       local multiEntry = arg.multiEntry ~= nil
       if multiEntry then
-        if type(trigger[realname]) == "table" then
-          countEntries = #trigger[realname]
-        elseif trigger[realname] ~= nil then
-          countEntries = 1
+        for childData in OptionsPrivate.Private.TraverseLeafsOrAura(data) do
+          local base
+          if triggertype == "load" then
+            base = childData.load
+          else
+            base = childData.triggers[triggernum] and childData.triggers[triggernum].trigger
+          end
+
+          local skipBecauseDisabled = false
+          if arg.type == "tristate" or arg.type == "tristatestring" then
+            if base["use_"..realname] == nil then
+              skipBecauseDisabled = true
+            end
+          else
+            if not base["use_"..realname] then
+              skipBecauseDisabled = true
+            end
+          end
+
+          if not skipBecauseDisabled then
+            if type(base[realname]) == "table" then
+              countEntries = max(#base[realname], countEntries)
+            elseif base[realname] ~= nil then
+              countEntries = max(1, countEntries)
+            end
+          end
+        end
+        if arg.multiEntry.limit and countEntries + 1 > arg.multiEntry.limit then
+          countEntries = arg.multiEntry.limit - 1
         end
       end
 
       for entryNumber = 1, countEntries + 1 do
-        if arg.multiEntry then
-          if arg.multiEntry.limit and entryNumber > arg.multiEntry.limit then
-            break
-          end
-          if entryNumber > 1 then
-            if arg.type == "tristate" or arg.type == "tristatestring" then
-              if trigger["use_"..realname] == nil then
-                break
-              end
-            else
-              if not trigger["use_"..realname] then
-                break
-              end
-            end
-          end
-        end
-
         local suffix = multiEntry and entryNumber or ""
         if entryNumber > 1 then
           options["spacer_"..name..suffix] = {
@@ -430,7 +487,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           if entryNumber > 1 then
             options["spacer_"..name..suffix].width = WeakAuras.normalWidth
           end
-          local disabled = not trigger["use_"..realname]
+          local disabled = not use
           options[name..suffix .. "dummy"] = {
             type = "description",
             name = "",
@@ -452,17 +509,10 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                        or OptionsPrivate.Private.operator_types,
 
               get = function()
-                return getValue(trigger, "use_"..realname, realname.."_operator", multiEntry, entryNumber)
+                return getValueWithUse(trigger, use, realname.."_operator", multiEntry, entryNumber)
               end,
               set = function(info, v)
-                setValue(trigger, realname.."_operator", v, multiEntry, entryNumber)
-                WeakAuras.Add(data);
-                if (reloadOptions) then
-                  WeakAuras.ClearAndUpdateOptions(data.id)
-                end
-                OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-                WeakAuras.UpdateThumbnail(data);
-                OptionsPrivate.SortDisplayButtons(nil, true);
+                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
               end
             };
             order = order + 1;
@@ -475,16 +525,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             order = order,
             hidden = disabled or hidden,
             desc = arg.desc,
-            get = function() return getValue(trigger, "use_"..realname, realname, multiEntry, entryNumber) end,
+            get = function() return getValueWithUse(trigger, use, realname, multiEntry, entryNumber) end,
             set = function(info, v)
-              setValue(trigger, realname, v, multiEntry, entryNumber)
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -495,9 +538,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
 
           local disabled
           if arg.type == "string" then
-            disabled = not trigger["use_"..realname]
+            disabled = not use
           else
-            disabled = trigger["use_"..realname] == nil
+            disabled = use == nil
           end
 
           options[name..suffix.."dummy"] = {
@@ -520,17 +563,10 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             multiline = arg.multiline,
             control = arg.multiline and "WeakAuras-MultiLineEditBoxWithEnter" or nil,
             get = function()
-              return getValue(trigger, "use_"..realname, realname, multiEntry, entryNumber, arg.type == "tristatestring")
+              return getValueWithUse(trigger, use, realname, multiEntry, entryNumber, arg.type == "tristatestring")
             end,
             set = function(info, v)
-              setValue(trigger, realname, v, multiEntry, entryNumber)
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1
@@ -538,7 +574,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           if entryNumber > 1 then
             options["spacer_"..name..suffix].width = WeakAuras.normalWidth
           end
-          local disabled = not trigger["use_"..realname]
+          local disabled = not use
           options[name..suffix.."dummy"] = {
             type = "description",
             name = "",
@@ -555,16 +591,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             order = order,
             hidden = disabled or hidden,
             values = OptionsPrivate.Private.string_operator_types,
-            get = function() return getValue(trigger, "use_"..realname, realname.."_operator", multiEntry, entryNumber) end,
+            get = function() return getValueWithUse(trigger, use, realname.."_operator", multiEntry, entryNumber) end,
             set = function(info, v)
-              setValue(trigger, realname.."_operator", v, multiEntry, entryNumber)
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -575,16 +604,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             order = order,
             hidden = disabled or hidden,
             validate = validate,
-            get = function() return getValue(trigger, "use_"..realname, realname, multiEntry, entryNumber) end,
+            get = function() return getValueWithUse(trigger, use, realname, multiEntry, entryNumber) end,
             set = function(info, v)
-              setValue(trigger, realname, v, multiEntry, entryNumber)
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -595,16 +617,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               name = L["Case Insensitive"],
               order = order,
               hidden = disabled or hidden,
-              get = function() return getValue(trigger, "use_"..realname, realname.."_caseInsensitive", multiEntry, entryNumber) end,
+              get = function() return getValueWithUse(trigger, use, realname.."_caseInsensitive", multiEntry, entryNumber) end,
               set = function(info, v)
-                setValue(trigger, realname.."_caseInsensitive", v, multiEntry, entryNumber)
-                WeakAuras.Add(data);
-                if (reloadOptions) then
-                  WeakAuras.ClearAndUpdateOptions(data.id)
-                end
-                OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-                WeakAuras.UpdateThumbnail(data);
-                OptionsPrivate.SortDisplayButtons(nil, true);
+                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_caseInsensitive", v, multiEntry, entryNumber, arg.updateThumbnail))
               end
             };
             order = order + 1;
@@ -613,7 +628,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           if entryNumber > 1 then
             options["spacer_"..name..suffix].width = WeakAuras.normalWidth - (arg.showExactOption and 0 or 0.2)
           end
-          local disabled = not trigger["use_"..realname]
+          local disabled = not use
           options[name..suffix.."dummy"] = {
             type = "description",
             name = "",
@@ -631,14 +646,10 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               order = order,
               hidden = disabled or hidden,
               get = function()
-                return getValue(trigger, nil, "use_exact_"..realname, multiEntry, entryNumber)
+                return getValue(trigger, "use_exact_"..realname, multiEntry, entryNumber)
               end,
               set = function(info, v)
-                setValue(trigger, "use_exact_"..realname, v, multiEntry, entryNumber)
-                WeakAuras.Add(data);
-                OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-                WeakAuras.UpdateThumbnail(data);
-                OptionsPrivate.SortDisplayButtons(nil, true);
+                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, "use_exact_"..realname, v, multiEntry, entryNumber, arg.updateThumbnail))
               end,
             };
             order = order + 1;
@@ -650,7 +661,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             order = order,
             hidden = disabled or hidden,
             image = function()
-              local value = getValue(trigger, "use_"..realname, realname, multiEntry, entryNumber)
+              local value = getValueWithUse(trigger, use, realname, multiEntry, entryNumber)
               if type(value) == "number" or type(value) == "string" then
                 if(arg.type == "aura") then
                   local icon = spellCache.GetIcon(value);
@@ -684,7 +695,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               end
             end,
             disabled = function()
-              local value = getValue(trigger, nil, realname, multiEntry, entryNumber)
+              local value = getValue(trigger, realname, multiEntry, entryNumber)
               if type(value) ~= "number" and type(value) ~= "string" then
                 return true
               end
@@ -700,9 +711,9 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             hidden = disabled or hidden,
             validate = validate,
             get = function()
-              local value = getValue(trigger, "use_"..realname, realname, multiEntry, entryNumber)
+              local value = getValueWithUse(trigger, use, realname, multiEntry, entryNumber)
               if(arg.type == "item") then
-                local useExactSpellId = (arg.showExactOption and getValue(trigger, nil, "use_exact_"..realname, multiEntry, entryNumber))
+                local useExactSpellId = (arg.showExactOption and getValue(trigger, "use_exact_"..realname, multiEntry, entryNumber))
                                         or arg.only_exact
                 if value and value ~= "" then
                   if useExactSpellId then
@@ -725,7 +736,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                   return nil;
                 end
               elseif(arg.type == "spell") then
-                local useExactSpellId = (arg.showExactOption and getValue(trigger, nil, "use_exact_"..realname, multiEntry, entryNumber))
+                local useExactSpellId = (arg.showExactOption and getValue(trigger, "use_exact_"..realname, multiEntry, entryNumber))
                                         or arg.only_exact
                 if value and value ~= "" and (type(value) == "number" or type(value) == "string") then
                   local spellID = WeakAuras.SafeToNumber(value)
@@ -771,14 +782,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                   fixedInput = CorrectItemName(v);
                 end
               end
-              setValue(trigger, realname, fixedInput, multiEntry, entryNumber)
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, fixedInput, multiEntry, entryNumber, arg.updateThumbnail))
             end,
             control = "WeakAurasInputFocus",
           };
@@ -788,7 +792,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             options["spacer_"..name..suffix].width = WeakAuras.normalWidth
           end
 
-          local disabled = not trigger["use_"..realname]
+          local disabled = not use
           options[name..suffix.."dummy"] = {
             type = "description",
             name = "",
@@ -826,32 +830,43 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 return "member";
               end
 
-              if (not trigger["use_"..realname]) then
+              if (not use) then
                 return nil;
               end
 
-              if (arg.default and (not trigger[realname] or not values[trigger[realname]])) then
-                trigger[realname] = arg.default;
+              if trigger[realname] == nil and arg.default then
                 return arg.default;
               end
 
               return trigger[realname] or nil;
             end,
             set = function(info, v)
-              setValue(trigger, realname, v, multiEntry, entryNumber)
+              local records = {setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail)}
               if((arg.type == "unit" or arg.type == "currency") and v == "member") then
-                trigger["use_specific_"..realname] = true;
-                trigger[realname] = arg.type == "unit" and UnitName("player") or nil;
+                tinsert(records, {
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, "use_specific_"..realname),
+                  payload = true,
+                  effects = timeMachineEffects
+                })
+                tinsert(records, {
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, realname),
+                  payload = arg.type == "unit" and UnitName("player") or nil,
+                  effects = timeMachineEffects
+                })
               else
-                trigger["use_specific_"..realname] = nil;
+                tinsert(records, {
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, "use_specific_"..realname),
+                  payload = nil,
+                  effects = timeMachineEffects
+                })
               end
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:AppendMany(records)
             end
           };
           if (arg.control) then
@@ -873,9 +888,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 end,
               get = function() return true end,
               set = function(info, v)
-                trigger["use_specific_"..realname] = nil;
-                options[name .. suffix].set(info, "player");
-                WeakAuras.Add(data)
+                OptionsPrivate.Private.TimeMachine:Append({
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, "use_specific_"..realname),
+                  payload = nil
+                })
               end
             }
             order = order + 1;
@@ -889,11 +907,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               hidden = disabled or function() return (not trigger["use_specific_"..realname] and trigger[realname] ~= "member") or (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) end,
               get = function() return trigger[realname] end,
               set = function(info, v)
-                trigger[realname] = v;
-                WeakAuras.Add(data);
-                if (reloadOptions) then
-                  WeakAuras.ClearAndUpdateOptions(data.id)
-                end
+                OptionsPrivate.Private.TimeMachine:Append({
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, realname),
+                  payload = v
+                })
               end
             };
             order = order + 1;
@@ -902,7 +921,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           if entryNumber > 1 then
             options["spacer_"..name..suffix].width = WeakAuras.normalWidth
           end
-          local disabled = trigger["use_"..realname] == nil
+          local disabled = use == nil
           options[name..suffix.."dummy"] = {
             type = "description",
             name = "",
@@ -932,19 +951,17 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             sorting = sortOrder,
             control = arg.control,
             hidden = disabled or function()
-              return (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) or trigger["use_"..realname] == false;
+              return (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) or use == false
             end,
-            get = function() return trigger["use_"..realname] and trigger[realname] and trigger[realname].single or nil; end,
+            get = function() return use and trigger[realname] and trigger[realname].single or nil end,
             set = function(info, v)
-              trigger[realname] = trigger[realname] or {};
-              trigger[realname].single = v;
-              WeakAuras.Add(data);
-              if (reloadOptions) then
-                WeakAuras.ClearAndUpdateOptions(data.id)
-              end
-              OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-              WeakAuras.UpdateThumbnail(data);
-              OptionsPrivate.SortDisplayButtons(nil, true);
+              OptionsPrivate.Private.TimeMachine:Append({
+                uid = data.uid,
+                actionType = "set",
+                path = appendPath(basePath, realname, "single"),
+                payload = v,
+                effects = timeMachineEffects
+              })
             end
           };
 
@@ -956,15 +973,18 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               values = arg.extraOption.values,
               order = order,
               width = WeakAuras.normalWidth,
-              hidden = disabled or function() return (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) or trigger["use_"..realname] ~= false; end,
+              hidden = disabled or function() return (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) or use ~= false; end,
               get = function(info, v)
                 return trigger[realname .. "_extraOption"] or 0
               end,
               set = function(info, v)
-                trigger[realname .. "_extraOption"] = v
-                WeakAuras.Add(data)
-                OptionsPrivate.Private.ScanForLoads({[data.id] = true})
-                OptionsPrivate.SortDisplayButtons(nil, true)
+                OptionsPrivate.Private.TimeMachine:Append({
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, realname .. "_extraOption"),
+                  payload = v,
+                  effects = timeMachineEffects
+                })
               end
             }
             order = order + 1
@@ -975,12 +995,17 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             name = arg.display,
             width = WeakAuras.doubleWidth,
             order = order,
-            hidden = disabled or function() return (type(hidden) == "function" and hidden(trigger)) or (type(hidden) ~= "function" and hidden) or trigger["use_"..realname] ~= false; end,
+            hidden = disabled or
+              function()
+                return (type(hidden) == "function" and hidden(trigger))
+                       or (type(hidden) ~= "function" and hidden)
+                       or use ~= false
+              end,
             values = values,
             control = arg.multiUseControlWhenFalse and arg.control,
             multiTristate = arg.multiTristate,
             get = function(info, v)
-              if(trigger["use_"..realname] == false and trigger[realname] and trigger[realname].multi) then
+              if(use == false and trigger[realname] and trigger[realname].multi) then
                 if arg.multiConvertKey then
                   v = arg.multiConvertKey(trigger, v)
                 end
@@ -994,28 +1019,22 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 v = arg.multiConvertKey(trigger, v)
               end
               if v then
-                trigger[realname] = trigger[realname] or {}
-                trigger[realname].multi = trigger[realname].multi or {};
+                local payload
                 if (calledFromSetAll or arg.multiTristate) then
-                  trigger[realname].multi[v] = calledFromSetAll;
+                  payload = calledFromSetAll
                 elseif(trigger[realname].multi[v]) then
-                  trigger[realname].multi[v] = nil;
+                  payload = nil
                 else
-                  trigger[realname].multi[v] = true;
+                  payload = true
                 end
-                WeakAuras.Add(data);
-                if (reloadOptions) then
-                  -- Hack specifally for Mini talent widgets
-                  -- That widget needs to be informed before and
-                  -- after a reload
-                  OptionsPrivate.Private.callbacks:Fire("BeforeReload")
-                  WeakAuras.ClearAndUpdateOptions(data.id)
-                  WeakAuras.FillOptions()
-                  OptionsPrivate.Private.callbacks:Fire("AfterReload")
-                end
-                OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-                WeakAuras.UpdateThumbnail(data);
-                OptionsPrivate.SortDisplayButtons(nil, true);
+
+                OptionsPrivate.Private.TimeMachine:Append({
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, realname, "multi", v),
+                  payload = payload,
+                  effects = timeMachineEffects
+                })
               end
             end
           };
@@ -1040,9 +1059,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
         return trigger.use_count
       end,
       set = function(info, v)
-        trigger.use_count = v
-        WeakAuras.Add(data)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+        OptionsPrivate.Private.TimeMachine:Append({
+          uid = data.uid,
+          actionType = "set",
+          path = appendPath(basePath, "use_count"),
+          payload = v
+        })
       end
     };
     order = order + 1;
@@ -1069,8 +1091,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           return trigger.count
         end,
         set = function(info, v)
-          trigger.count = v
-          WeakAuras.Add(data)
+          OptionsPrivate.Private.TimeMachine:Append({
+            uid = data.uid,
+            actionType = "set",
+            path = appendPath(basePath, "count"),
+            payload = v
+          })
         end,
         hidden = disabled
       };
@@ -1087,9 +1113,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
         return trigger.use_delay
       end,
       set = function(info, v)
-        trigger.use_delay = v
-        WeakAuras.Add(data)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+        OptionsPrivate.Private.TimeMachine:Append({
+          uid = data.uid,
+          actionType = "set",
+          path = appendPath(basePath, "use_delay"),
+          payload = v
+        })
       end
     };
     order = order + 1;
@@ -1116,8 +1145,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           return OptionsPrivate.Private.tinySecondFormat(trigger.delay)
         end,
         set = function(info, v)
-          trigger.delay = WeakAuras.TimeToSeconds(v)
-          WeakAuras.Add(data)
+          OptionsPrivate.Private.TimeMachine:Append({
+            uid = data.uid,
+            actionType = "set",
+            path = appendPath(basePath, "delay"),
+            payload = WeakAuras.TimeToSeconds(v)
+          })
         end
       };
       order = order + 1;
@@ -1149,8 +1182,12 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
         return OptionsPrivate.Private.tinySecondFormat(trigger.duration)
       end,
       set = function(info, v)
-        trigger.duration = tostring(WeakAuras.TimeToSeconds(v))
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          uid = data.uid,
+          actionType = "set",
+          path = appendPath(basePath, "duration"),
+          payload = tostring(WeakAuras.TimeToSeconds(v))
+        })
       end
     }
     order = order + 1;
@@ -1179,11 +1216,13 @@ function OptionsPrivate.GetLoadOptions(data)
     order = 0,
     get = function(info) return data.load[info[#info]] end,
     set = function(info, v)
-        data.load[info[#info]] = (v ~= "" and v) or nil;
-        WeakAuras.Add(data);
-        WeakAuras.UpdateThumbnail(data);
-        OptionsPrivate.Private.ScanForLoads({[data.id] = true});
-        OptionsPrivate.SortDisplayButtons(nil, true);
+      OptionsPrivate.Private.TimeMachine:Append({
+        uid = data.uid,
+        actionType = "set",
+        path = {"load", info[#info]},
+        payload = (v ~= "" and v) or nil,
+        effects = loadTimeMachineEffects
+      })
       end,
       args = {}
     }
@@ -1199,11 +1238,6 @@ function OptionsPrivate.GetLoadOptions(data)
       load.get = function(info, ...) return getAll(data, info, ...); end;
       load.set = function(info, ...)
         setAll(data, info, ...);
-        if(type(data.id) == "string") then
-          WeakAuras.Add(data);
-          WeakAuras.UpdateThumbnail(data);
-          OptionsPrivate.ResetMoverSizer();
-        end
       end
       load.hidden = function(info, ...) return hiddenAll(data, info, ...); end;
       load.disabled = function(info, ...) return disabledAll(data, info, ...); end;
