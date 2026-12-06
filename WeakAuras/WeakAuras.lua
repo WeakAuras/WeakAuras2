@@ -2768,7 +2768,7 @@ function Private.AddMany(tbl, takeSnapshots)
 
   for data in pairs(groups) do
     if not bads[data.id] then
-      if data.type == "dynamicgroup" then
+      if data.regionType == "dynamicgroup" then
         if Private.regions[data.id] and Private.regions[data.id].region then
           Private.regions[data.id].region:ReloadControlledChildren()
         end
