@@ -535,6 +535,8 @@ local FakeWeakAurasMixin = {
                 L["Using WeakAuras.clones is deprecated. Use WeakAuras.GetRegion(id, cloneId) instead."]),
     regions = MakeDeprecated(Private.regions, "regions",
                 L["Using WeakAuras.regions is deprecated. Use WeakAuras.GetRegion(id) instead."]),
+    timer = MakeDeprecated(WeakAuras.timer, "timer",
+                L["Using WeakAuras.timer is deprecated. Use Blizzard's C_Timer instead."]),
     GetAllDBMTimers = function() return Private.ExecEnv.BossMods.DBM:GetAllTimers() end,
     GetDBMTimerById = function(...) return Private.ExecEnv.BossMods.DBM:GetTimerById(...) end,
     GetDBMTimer = function(...) return Private.ExecEnv.BossMods.DBM:GetTimer(...) end,
