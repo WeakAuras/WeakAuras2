@@ -1805,6 +1805,19 @@ Private.load_prototype = {
       hidden = not WeakAuras.IsMists(),
     },
     {
+      name = "not_glyph",
+      display = WeakAuras.newFeatureString .. L["|cFFFF0000Not|r Glyph"],
+      type = "multiselect",
+      values = "glyph_types",
+      sorted = true,
+      sortOrder = Private.glyph_sorted or {},
+      test = "not WeakAuras.IsGlyphActive(%s)",
+      multiAll = true, -- none of the selected glyphs may be active
+      events = {"GLYPH_ADDED", "GLYPH_REMOVED", "GLYPH_UPDATED", "USE_GLYPH"},
+      enable = WeakAuras.IsMists(),
+      hidden = not WeakAuras.IsMists(),
+    },
+    {
       name = "spellknown",
       display = L["Spell Known"],
       type = "spell",
