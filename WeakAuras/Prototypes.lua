@@ -1448,6 +1448,15 @@ Private.load_prototype = {
       events = {"PLAYER_MOUNT_DISPLAY_CHANGED"}
     },
     {
+      name = "resting",
+      display = WeakAuras.newFeatureString .. L["Resting"],
+      type = "tristate",
+      width = WeakAuras.normalWidth,
+      init = "arg",
+      optional = true,
+      events = {"PLAYER_UPDATE_RESTING"}
+    },
+    {
       name = "hardcore",
       display = L["Hardcore"],
       type = "tristate",
