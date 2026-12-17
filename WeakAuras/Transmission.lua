@@ -115,11 +115,12 @@ local function stripNonTransmissableFields(datum, fieldMap)
 end
 
 function CompressDisplay(data, version)
+  local copiedData = CopyTable(data)
   -- Clean up custom trigger fields that are unused
   -- Those can contain lots of unnecessary data.
   -- Also we warn about any custom code, so removing unnecessary
   -- custom code prevents unnecessary warnings
-  for triggernum, triggerData in ipairs(data.triggers) do
+  for triggernum, triggerData in ipairs(copiedData.triggers) do
     local trigger, untrigger = triggerData.trigger, triggerData.untrigger
 
     if (trigger and trigger.type ~= "custom") then
@@ -135,7 +136,6 @@ function CompressDisplay(data, version)
     end
   end
 
-  local copiedData = CopyTable(data)
   local non_transmissable_fields = version >= 2000 and Private.non_transmissable_fields_v2000
                                                        or Private.non_transmissable_fields
   stripNonTransmissableFields(copiedData, non_transmissable_fields)

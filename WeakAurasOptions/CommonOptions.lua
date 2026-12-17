@@ -113,15 +113,15 @@ local function addCollapsibleHeader(options, key, input, order, isGroupTab)
 
   if not isCollapsed then
     isCollapsed = function()
-      return OptionsPrivate.IsCollapsed("collapse", "region", key, defaultCollapsed)
+      return OptionsPrivate.Private.IsCollapsed(nil, "region", key, defaultCollapsed)
     end
   end
 
   if not setCollapsed then
     setCollapsed = function(info, button, secondCall)
       if not notcollapsable and not secondCall then
-        local isCollapsed = OptionsPrivate.IsCollapsed("collapse", "region", key, defaultCollapsed)
-        OptionsPrivate.SetCollapsed("collapse", "region", key, not isCollapsed)
+        local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "region", key, defaultCollapsed)
+        OptionsPrivate.Private.SetCollapsed(nil, "region", key, not isCollapsed)
       end
     end
   end
@@ -1052,7 +1052,7 @@ local function CreateSetAll(subOption, getAll)
 
     OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
     OptionsPrivate.Private.pauseOptionsProcessing(false);
-    OptionsPrivate.Private.ScanForLoads();
+    OptionsPrivate.Private.ScanForLoads(nil, true);
     OptionsPrivate.SortDisplayButtons(nil, true);
     OptionsPrivate.UpdateOptions()
   end
@@ -1109,6 +1109,7 @@ end
 
 local function CreateExecuteAll(subOption)
   return function(data, info, button)
+    OptionsPrivate.Private.TimeMachine:StartTransaction()
     local secondCall = nil
     for child in OptionsPrivate.Private.TraverseLeafs(data) do
       local childOptions = OptionsPrivate.EnsureOptions(child, subOption)
@@ -1127,7 +1128,7 @@ local function CreateExecuteAll(subOption)
         secondCall = true
       end
     end
-    WeakAuras.ClearAndUpdateOptions(data.id)
+    OptionsPrivate.Private.TimeMachine:Commit()
   end
 end
 
@@ -1967,7 +1968,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
     buttonLabel = L["Expand"],
     func = function()
       OptionsPrivate.OpenTextEditor(OptionsPrivate.GetPickedDisplay(), path, encloseInFunction, options.multipath,
-                                    options.reloadOptions, options.setOnParent, url, options.validator)
+                                    false, options.setOnParent, url, options.validator, true)
     end
   });
 
@@ -1989,10 +1990,6 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
         path = path,
         payload = v
       })
-
-      if (options.extraSetFunction) then
-        options.extraSetFunction();
-      end
     end,
     get = function(info)
       return GetCustomCode(data, path);
@@ -2093,9 +2090,6 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
 
       subdata[path[#path]] = v;
       WeakAuras.Add(data);
-      if (options.extraSetFunction) then
-        options.extraSetFunction();
-      end
       if (options.reloadOptions) then
         OptionsPrivate.ClearOptions(data.id)
       end
@@ -2187,16 +2181,29 @@ local function AddCommonTriggerOptions(options, data, triggernum, doubleWidth)
       return trigger.type
     end,
     set = function(info, v)
-      trigger.type = v;
+      --- @type actionRecord[]
+      local records = {}
+      tinsert(records, {
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "type"},
+          payload = v,
+          effects = {"updateThumbnail"}
+      })
+
       local prototype = trigger.event and OptionsPrivate.Private.event_prototypes[trigger.event];
       if OptionsPrivate.Private.event_categories[v] and OptionsPrivate.Private.event_categories[v].default then
         if not prototype or prototype.type ~= v then
-          trigger.event = OptionsPrivate.Private.event_categories[v].default
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", "event"},
+            payload = OptionsPrivate.Private.event_categories[v].default
+          })
         end
       end
-      WeakAuras.Add(data);
-      WeakAuras.UpdateThumbnail(data);
-      WeakAuras.ClearAndUpdateOptions(data.id);
+
+      OptionsPrivate.Private.TimeMachine:AppendMany(records)
     end,
   }
 end
@@ -2220,34 +2227,47 @@ local function AddTriggerGetterSetter(options, data, triggernum)
     if type(option) == "table" and not option.set then
       if option.type == "multiselect" then
         option.set = function(info, index, value)
-          if type(trigger[key]) ~= "table" then
-            trigger[key] = {}
-          end
+          local payload
           if value ~= nil then
             if value then
-              trigger[key][index] = true
+              payload = true
             else
-              trigger[key][index] = nil
+              payload = nil
             end
           else
             if trigger[key][index] then
-              trigger[key][index] = nil
+              payload = nil
             else
-              trigger[key][index] = true
+              payload = true
             end
           end
-          if next(trigger[key]) == nil then
-            trigger[key] = nil
-          end
 
-          WeakAuras.Add(data)
-          WeakAuras.ClearAndUpdateOptions(data.id)
+          if payload == nil
+            and (next(trigger[key]) == nil or next(trigger[key], (next(trigger[key]))) == nil)
+          then
+            OptionsPrivate.Private.TimeMachine:Append({
+              actionType = "set",
+              uid = data.uid,
+              path = {"triggers", triggernum, "trigger", key},
+              payload = nil
+            })
+          else
+            OptionsPrivate.Private.TimeMachine:Append({
+              actionType = "set",
+              uid = data.uid,
+              path = {"triggers", triggernum, "trigger", key, index},
+              payload = payload
+            })
+          end
         end
       else
         option.set = function(info, v)
-          trigger[key] = v
-          WeakAuras.Add(data)
-          WeakAuras.ClearAndUpdateOptions(data.id)
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", key},
+            payload = v
+          })
         end
       end
     end

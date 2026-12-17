@@ -11,12 +11,10 @@ local screenWidth = math.ceil(GetScreenWidth() / 20) * 20;
 
 local indentWidth = 0.15
 local hiddenFontExtra = function()
-  return OptionsPrivate.IsCollapsed("text", "text", "fontflags", true)
+  return OptionsPrivate.Private.IsCollapsed(nil, "text", "fontflags", true)
 end
 
 local dynamicTextInputs = {}
-
-
 
 local function createOptions(id, data)
   local function hideCustomTextOption()
@@ -209,11 +207,11 @@ local function createOptions(id, data)
         end
       end,
       func = function(info, button)
-        local collapsed = OptionsPrivate.IsCollapsed("text", "text", "fontflags", true)
-        OptionsPrivate.SetCollapsed("text", "text", "fontflags", not collapsed)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "text", "fontflags", true)
+        OptionsPrivate.Private.SetCollapsed(nil, "text", "fontflags", not collapsed)
       end,
       image = function()
-        local collapsed = OptionsPrivate.IsCollapsed("text", "text", "fontflags", true)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "text", "fontflags", true)
         return collapsed and "collapsed" or "expanded"
       end,
       imageWidth = 15,
@@ -391,11 +389,11 @@ local function createOptions(id, data)
 
   -- Add Text Format Options
   local hidden = function()
-    return OptionsPrivate.IsCollapsed("format_option", "text", "displayText", true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "text", "displayText", true)
   end
 
   local setHidden = function(hidden)
-    OptionsPrivate.SetCollapsed("format_option", "text", "displayText", hidden)
+    OptionsPrivate.Private.SetCollapsed(nil, "text", "displayText", hidden)
   end
 
   local order = 12

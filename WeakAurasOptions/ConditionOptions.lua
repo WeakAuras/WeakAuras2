@@ -1115,11 +1115,11 @@ local function addControlsForChange(args, order, data, conditionVariable, totalA
     local hasTextFormatOption
 
     local hidden = function()
-      return OptionsPrivate.IsCollapsed("format_option", "conditions", i .. "#" .. j , true)
+      return OptionsPrivate.Private.IsCollapsed(nil, conditionVariable, i .. "#" .. j , true)
     end
 
     local setHidden = function(hidden)
-      OptionsPrivate.SetCollapsed("format_option", "conditions", i .. "#" .. j, hidden)
+      OptionsPrivate.Private.SetCollapsed(nil, conditionVariable, i .. "#" .. j, hidden)
     end
 
     if data.controlledChildren then
@@ -2324,13 +2324,13 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
   if data.controlledChildren then
     for id, reference in pairs(conditions[i].check.references) do
       local index = reference.conditionIndex;
-      if OptionsPrivate.IsCollapsed(id, "condition", index, defaultCollapsed) then
+      if OptionsPrivate.Private.IsCollapsed(id, "condition", index, defaultCollapsed) then
         collapsed = true;
         break;
       end
     end
   else
-    collapsed = OptionsPrivate.IsCollapsed(data.id, "condition", i, defaultCollapsed);
+    collapsed = OptionsPrivate.Private.IsCollapsed(data.id, "condition", i, defaultCollapsed);
   end
 
   args["condition" .. i .. "header"] = {
@@ -2342,11 +2342,11 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
       if data.controlledChildren then
         for id, reference in pairs(conditions[i].check.references) do
           local index = reference.conditionIndex
-          OptionsPrivate.SetCollapsed(id, "condition", index, not collapsed);
+          OptionsPrivate.Private.SetCollapsed(id, "condition", index, not collapsed);
           OptionsPrivate.ClearOptions(id)
         end
       else
-        OptionsPrivate.SetCollapsed(data.id, "condition", i, not collapsed);
+        OptionsPrivate.Private.SetCollapsed(data.id, "condition", i, not collapsed);
       end
       WeakAuras.ClearAndUpdateOptions(data.id)
     end,
@@ -2386,7 +2386,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
             tinsert(auraData[conditionVariable], reference.conditionIndex - 1, tmp);
             fixUpLinkedInFirstCondition(auraData[conditionVariable])
             WeakAuras.Add(auraData);
-            OptionsPrivate.MoveCollapseDataUp(auraData.id, "condition", {reference.conditionIndex})
+            OptionsPrivate.Private.MoveCollapseDataUp(auraData.id, "condition", {reference.conditionIndex})
             OptionsPrivate.ClearOptions(auraData.id)
           end
         end
@@ -2398,7 +2398,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
           tinsert(conditions, i - 1, tmp);
           fixUpLinkedInFirstCondition(conditions)
           WeakAuras.Add(data);
-          OptionsPrivate.MoveCollapseDataUp(data.id, "condition", {i})
+          OptionsPrivate.Private.MoveCollapseDataUp(data.id, "condition", {i})
           WeakAuras.ClearAndUpdateOptions(data.id)
         end
       end
@@ -2440,7 +2440,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
             tinsert(auraData[conditionVariable], reference.conditionIndex + 1, tmp);
             fixUpLinkedInFirstCondition(auraData[conditionVariable])
             WeakAuras.Add(auraData);
-            OptionsPrivate.MoveCollapseDataDown(auraData.id, "condition", {reference.conditionIndex})
+            OptionsPrivate.Private.MoveCollapseDataDown(auraData.id, "condition", {reference.conditionIndex})
             OptionsPrivate.ClearOptions(auraData.id)
           end
         end
@@ -2453,7 +2453,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
           tinsert(conditions, i + 1, tmp);
           fixUpLinkedInFirstCondition(conditions)
           WeakAuras.Add(data);
-          OptionsPrivate.MoveCollapseDataDown(data.id, "condition", {i})
+          OptionsPrivate.Private.MoveCollapseDataDown(data.id, "condition", {i})
           WeakAuras.ClearAndUpdateOptions(data.id)
           return;
         end
@@ -2478,7 +2478,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
           local clone = CopyTable(auraData[conditionVariable][reference.conditionIndex])
           tinsert(auraData[conditionVariable], reference.conditionIndex + 1, clone);
           WeakAuras.Add(auraData);
-          OptionsPrivate.DuplicateCollapseData(auraData.id, "condition", {reference.conditionIndex})
+          OptionsPrivate.Private.DuplicateCollapseData(auraData.id, "condition", {reference.conditionIndex})
           OptionsPrivate.ClearOptions(auraData.id)
         end
         WeakAuras.ClearAndUpdateOptions(data.id)
@@ -2487,7 +2487,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
         local clone = CopyTable(conditions[i])
         tinsert(conditions, i + 1, clone);
         WeakAuras.Add(data);
-        OptionsPrivate.DuplicateCollapseData(data.id, "condition", {i})
+        OptionsPrivate.Private.DuplicateCollapseData(data.id, "condition", {i})
         WeakAuras.ClearAndUpdateOptions(data.id)
         return;
       end
@@ -2530,7 +2530,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
           tremove(auraData[conditionVariable], reference.conditionIndex);
           fixUpLinkedInFirstCondition(auraData[conditionVariable])
           WeakAuras.Add(auraData);
-          OptionsPrivate.RemoveCollapsed(auraData.id, "condition", {reference.conditionIndex})
+          OptionsPrivate.Private.RemoveCollapsed(auraData.id, "condition", {reference.conditionIndex})
           OptionsPrivate.ClearOptions(auraData.id)
         end
         WeakAuras.ClearAndUpdateOptions(data.id)
@@ -2539,7 +2539,7 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
         tremove(conditions, i);
         fixUpLinkedInFirstCondition(conditions)
         WeakAuras.Add(data);
-        OptionsPrivate.RemoveCollapsed(data.id, "condition", {i})
+        OptionsPrivate.Private.RemoveCollapsed(data.id, "condition", {i})
         WeakAuras.ClearAndUpdateOptions(data.id)
         return;
       end
@@ -3178,7 +3178,7 @@ function OptionsPrivate.GetConditionOptions(data)
         child[conditionVariable][#child[conditionVariable]].changes = {};
         child[conditionVariable][#child[conditionVariable]].changes[1] = {}
         child[conditionVariable][#child[conditionVariable]].category = category;
-        OptionsPrivate.SetCollapsed(child.id, "condition", #child[conditionVariable], false);
+        OptionsPrivate.Private.SetCollapsed(child.id, "condition", #child[conditionVariable], false);
         WeakAuras.Add(child);
         OptionsPrivate.ClearOptions(child.id)
       end
@@ -3196,6 +3196,7 @@ function OptionsPrivate.GetConditionOptions(data)
       return not OptionsPrivate.clipboard or OptionsPrivate.clipboard.type ~= "condition"
     end,
     func = function()
+      --- @type actionRecord[]
       local records = {}
       for child in OptionsPrivate.Private.TraverseLeafsOrAura(data) do
         local conditionIndex = #child[conditionVariable] + 1
@@ -3203,7 +3204,17 @@ function OptionsPrivate.GetConditionOptions(data)
         if conditionIndex == 1 and newCondition.linked then
           newCondition.linked = false
         end
-        OptionsPrivate.SetCollapsed(child.id, "condition", conditionIndex, false)
+
+        tinsert(records, {
+          actionType = "collapseSet",
+          payload = {
+            id = child.id,
+            namespace = "condition",
+            path = conditionIndex,
+            value = false
+          }
+        })
+
         tinsert(records, {
           uid = child.uid,
           actionType = "insert",

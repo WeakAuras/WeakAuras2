@@ -3092,10 +3092,6 @@ function BuffTrigger.Add(data)
   for triggernum, triggerData in ipairs(data.triggers) do
     local trigger = triggerData.trigger
     if trigger.type == "aura2" then
-
-      trigger.unit = trigger.unit or "player"
-      trigger.debuffType = trigger.debuffType or "HELPFUL"
-
       local combineMode = "showOne"
       local perUnitMode
 
@@ -3132,7 +3128,7 @@ function BuffTrigger.Add(data)
       end
 
       local showIfInvalidUnit
-      if trigger.unit ~= "player" and not IsGroupTrigger(trigger) then
+      if (trigger.unit or "player") ~= "player" and not IsGroupTrigger(trigger) then
         showIfInvalidUnit = trigger.unitExists or false
       end
       local effectiveUseGroupCount = IsGroupTrigger(trigger) and trigger.useGroup_count
@@ -3220,14 +3216,14 @@ function BuffTrigger.Add(data)
         unit = "group"
         groupSubType = "party"
       else
-        unit = trigger.unit
+        unit = trigger.unit or "player"
       end
 
       local triggerInformation = {
         auranames = names,
         auraspellids = auraspellids,
         unit = unit,
-        debuffType = trigger.debuffType,
+        debuffType = trigger.debuffType or "HELPFUL",
         ownOnly = trigger.ownOnly,
         combineMode = combineMode,
         perUnitMode = perUnitMode,
@@ -3683,144 +3679,6 @@ end
 function BuffTrigger.GetName(triggerType)
   if triggerType == "aura2" then
     return L["Aura"]
-  end
-end
-
-function Private.CanConvertBuffTrigger2(trigger)
-  if trigger.type ~= "aura" then
-    return false
-  end
-
-  if trigger.unit == "multi" then
-    return true, L["Note: The available text replacements for multi triggers match the normal triggers now."]
-  end
-
-  if trigger.unit and trigger.hideAlone then
-    return false, L["Note: 'Hide Alone' is not available in the new aura tracking system. A load option can be used instead."]
-  end
-
-  if trigger.unit == "group" then
-    return true, L["Warning: Name info is now available via %affected, %unaffected. Number of affected group members via %unitCount. Some options behave differently now. This is not automatically adjusted."]
-  end
-
-  if trigger.fullscan then
-    if trigger.subcount then
-      return true, L["Warning: Tooltip values are now available via %tooltip1, %tooltip2, %tooltip3 instead of %s. This is not automatically adjusted."]
-    end
-
-    if trigger.use_name and trigger.use_spellId then
-      return false, L["Warning: Full Scan auras checking for both name and spell id can't be converted."]
-    end
-  end
-
-  return true
-end
-
-function Private.ConvertBuffTrigger2(trigger)
-  if not Private.CanConvertBuffTrigger2(trigger) then
-    return
-  end
-  trigger.type = "aura2"
-
-  if trigger.fullscan and trigger.autoclone then
-    trigger.combineMatches = "showClones"
-  else
-    trigger.combineMatches = "showLowest"
-  end
-
-  if trigger.fullscan and trigger.use_stealable then
-    trigger.use_stealable = true
-  else
-    trigger.use_stealable = nil
-  end
-
-  if trigger.fullscan and trigger.use_debuffClass and trigger.debuffClass then
-  else
-    trigger.use_debuffClass = false
-  end
-
-  if trigger.fullscan and trigger.use_tooltip then
-    trigger.fetchTooltip = true
-  else
-    trigger.use_tooltip = false
-  end
-
-  if trigger.fullscan and trigger.subcount then
-    trigger.fetchTooltip = true
-  end
-
-  if trigger.fullscan and trigger.use_name then
-    trigger.useNamePattern = true
-    trigger.namePattern_operator = trigger.name_operator
-    trigger.namePattern_name = trigger.name
-  end
-
-  if trigger.fullscan then
-    -- Use name from fullscan
-    if trigger.use_name then
-      if trigger.name_operator == "==" then
-        -- Convert to normal name check
-        trigger.useName = true
-        trigger.auranames = {}
-        trigger.auranames[1] = trigger.name
-      end
-    end
-    if trigger.use_spellId then
-      trigger.useExactSpellId = true
-      trigger.auraspellids = {}
-      trigger.auraspellids[1] = trigger.spellId
-    end
-  else
-    trigger.useName = true
-  end
-
-  if not trigger.fullscan and trigger.unit ~= "multi" then
-    trigger.auranames = {}
-    for i = 1, 9 do
-      trigger.auranames[i] = trigger.spellIds[i] and tostring(trigger.spellIds[i]) or trigger.names[i]
-    end
-  end
-
-  if trigger.unit == "multi" then
-    -- Closest to the old behavior
-    trigger.showClones = true
-    trigger.useName = true
-    trigger.auranames = {}
-    trigger.auranames[1] = tostring(trigger.spellId) or trigger.name
-  end
-
-  -- debuffType is exactly the same, no need to touch it
-  -- remaining is exactly the same for now
-  -- ownOnly is exactly the same
-  -- unitExists is exactly the same
-
-  if trigger.useCount then
-    trigger.useStacks = trigger.useCount
-    trigger.stacksOperator = trigger.countOperator
-    trigger.stacks = trigger.count
-  end
-
-  if trigger.fullscan and trigger.autoclone then
-    trigger.matchesShowOn = "showOnActive"
-  else
-    trigger.matchesShowOn = trigger.buffShowOn
-  end
-
-  if trigger.unit == "group" then
-    trigger.matchesShowOn = nil
-    trigger.showClones = trigger.groupclone
-  end
-
-  if trigger.unit == "group" and not trigger.groupclone then
-    if trigger.name_info == "players" or trigger.name_info == "nonplayers" then
-      trigger.useAffected = true
-    end
-  end
-
-  if trigger.unit == "group" and trigger.group_countOperator and trigger.group_count then
-    trigger.useGroup_count = true
-  else
-    trigger.useGroup_count = false
   end
 end
 

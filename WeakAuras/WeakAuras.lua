@@ -705,6 +705,9 @@ local function singleTest(arg, trigger, use, name, value, operator, use_exact, c
     if arg.multiNoSingle then
       -- convert single to multi
       -- this is a lazy migration because multiNoSingle is not set for all game versions
+      -- TimeMachine TODO. This code needs to be eventually removed.
+      -- The multiNoSingle mode only differs for data.load.talent#, where on classic
+      -- we don't use the mini talent.
       if use == true then
         trigger["use_"..name] = false
         trigger[name] = trigger[name] or {}
@@ -1643,7 +1646,13 @@ end
 
 local toLoad = {}
 local toUnload = {};
-local function scanForLoadsImpl(toCheck, event, arg1, ...)
+
+--- @param toCheck table<auraId, boolean>?
+--- @param skipSortDisplayButtons boolean?
+--- @param event string?
+--- @param arg1 any?
+--- @param ... any[]?
+local function scanForLoadsImpl(toCheck, skipSortDisplayButtons, event, arg1, ...)
   if (Private.IsOptionsProcessingPaused()) then
     return;
   end
@@ -1822,7 +1831,9 @@ local function scanForLoadsImpl(toCheck, event, arg1, ...)
   end
 
   Private.ScanForLoadsGroup(parentsToCheck)
-  Private.callbacks:Fire("ScanForLoads")
+  if not skipSortDisplayButtons then
+    Private.callbacks:Fire("SortDisplayButtons")
+  end
 
   wipe(toLoad);
   wipe(toUnload)
@@ -1855,11 +1866,16 @@ function Private.ScanForLoadsGroup(toCheck)
   end
 end
 
-function Private.ScanForLoads(toCheck, event, arg1, ...)
+---@param toCheck? table<auraId, boolean>
+---@param skipSortDisplayButtons boolean?
+---@param event string?
+---@param arg1? any
+---@param ... any[]?
+function Private.ScanForLoads(toCheck, skipSortDisplayButtons, event, arg1, ...)
   if not WeakAuras.IsLoginFinished() then
     return
   end
-  scanForLoadsImpl(toCheck, event, arg1, ...)
+  scanForLoadsImpl(toCheck, skipSortDisplayButtons, event, arg1, ...)
 end
 
 local loadFrame = CreateFrame("Frame");
@@ -1918,7 +1934,7 @@ loadFrame:RegisterEvent("PLAYER_GUILD_UPDATE")
 if WeakAuras.IsRetail() then
   Private.callbacks:RegisterCallback("WA_DRAGONRIDING_UPDATE", function ()
     Private.StartProfileSystem("load");
-    Private.ScanForLoads(nil, "WA_DRAGONRIDING_UPDATE")
+    Private.ScanForLoads(nil, nil, "WA_DRAGONRIDING_UPDATE")
     Private.StopProfileSystem("load");
   end)
 end
@@ -1936,7 +1952,7 @@ end
 function Private.RegisterLoadEvents()
   loadFrame:SetScript("OnEvent", function(frame, ...)
     Private.StartProfileSystem("load");
-    Private.ScanForLoads(nil, ...)
+    Private.ScanForLoads(nil, nil, ...)
     Private.StopProfileSystem("load");
   end);
 
@@ -1944,7 +1960,7 @@ function Private.RegisterLoadEvents()
     Private.StartProfileSystem("load");
     local zoneId = C_Map.GetBestMapForUnit("player");
     if loadFrame.zoneId ~= zoneId then
-      Private.ScanForLoads(nil, "ZONE_CHANGED")
+      Private.ScanForLoads(nil, nil, "ZONE_CHANGED")
       loadFrame.zoneId = zoneId;
     end
     Private.StopProfileSystem("load");
@@ -1953,7 +1969,7 @@ function Private.RegisterLoadEvents()
   unitLoadFrame:SetScript("OnEvent", function(frame, e, arg1, ...)
     Private.StartProfileSystem("load");
     if (arg1 == "player") then
-      Private.ScanForLoads(nil, e, arg1, ...)
+      Private.ScanForLoads(nil, nil, e, arg1, ...)
     end
     Private.StopProfileSystem("load");
   end);
@@ -3343,10 +3359,6 @@ function pAdd(data, simpleChange)
       if (WeakAuras.IsOptionsOpen()) then
         Private.FakeStatesFor(id, visible)
       end
-
-      if not(paused) then
-        Private.ScanForLoads({[id] = true});
-      end
     end
 
     Private.UpdateSoundIcon(data)
@@ -4079,6 +4091,24 @@ Private.AddProgressSourceMetaData = function(data, progressSource)
     return {0, "manual", progressSource[3], progressSource[4]}
   else
     return Private.GetProgressSourceFor(data, trigger, property)
+  end
+end
+
+do
+  local tm = Private.TreeMatcher
+
+  local isProgressSource = function(t)
+    return t.property == "progressSource"
+  end
+
+  local progressSourceMatcher =
+         {tm.either({tm.literal("progressSource")},
+                    {tm.literal("subRegions"), tm.any(), tm.literal("progressSource")},
+                    {tm.literal("conditions"), tm.any(), tm.literal("changes"), tm.any(), tm.assert(isProgressSource), tm.literal("value")}
+                   )}
+
+  function Private.MatcherForEachProgressSource()
+    return progressSourceMatcher
   end
 end
 

@@ -27,7 +27,7 @@ local function createOptions(parentData, data, index, subIndex)
   -- The toggles for font flags is intentionally not keyed on the id
   -- So that all auras share the state of that toggle
   local hiddenFontExtra = function()
-    return OptionsPrivate.IsCollapsed("subtext", "subtext", "fontflags" .. index, true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "subtext", "fontflags" .. index, true)
   end
 
   local indentWidth = 0.15
@@ -192,11 +192,11 @@ local function createOptions(parentData, data, index, subIndex)
       width = WeakAuras.doubleWidth,
       order = 44,
       func = function(info, button)
-        local collapsed = OptionsPrivate.IsCollapsed("subtext", "subtext", "fontflags" .. index, true)
-        OptionsPrivate.SetCollapsed("subtext", "subtext", "fontflags" .. index, not collapsed)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "subtext", "fontflags" .. index, true)
+        OptionsPrivate.Private.SetCollapsed(nil, "subtext", "fontflags" .. index, not collapsed)
       end,
       image = function()
-        local collapsed = OptionsPrivate.IsCollapsed("subtext", "subtext", "fontflags" .. index, true)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "subtext", "fontflags" .. index, true)
         return collapsed and "collapsed" or "expanded"
       end,
       imageWidth = 15,
@@ -406,14 +406,14 @@ local function createOptions(parentData, data, index, subIndex)
     width = WeakAuras.doubleWidth,
     order = 60,
     image = function()
-      local collapsed = OptionsPrivate.IsCollapsed("subregion", "text_anchors", tostring(index), true)
+      local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "text_anchors", tostring(index), true)
       return collapsed and "collapsed" or "expanded"
     end,
     imageWidth = 15,
     imageHeight = 15,
     func = function(info, button)
-      local collapsed = OptionsPrivate.IsCollapsed("subregion", "text_anchors", tostring(index), true)
-      OptionsPrivate.SetCollapsed("subregion", "text_anchors", tostring(index), not collapsed)
+      local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "text_anchors", tostring(index), true)
+      OptionsPrivate.Private.SetCollapsed(nil, "text_anchors", tostring(index), not collapsed)
     end,
     arg = {
       expanderName = "subtext_anchor" .. index .. "#" .. subIndex
@@ -422,7 +422,7 @@ local function createOptions(parentData, data, index, subIndex)
 
 
   local hiddenFunction = function()
-    return OptionsPrivate.IsCollapsed("subregion", "text_anchors", tostring(index), true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "text_anchors", tostring(index), true)
   end
 
   options.text_anchor_space = {
@@ -576,11 +576,11 @@ local function createOptions(parentData, data, index, subIndex)
 
   -- Add Text Format Options
   local hidden = function()
-    return OptionsPrivate.IsCollapsed("format_option", "text", "text_text" .. index, true)
+    return OptionsPrivate.Private.IsCollapsed(nil, "text", "text_text" .. index, true)
   end
 
   local setHidden = function(hidden)
-    OptionsPrivate.SetCollapsed("format_option", "text", "text_text" .. index, hidden)
+    OptionsPrivate.Private.SetCollapsed(nil, "text", "text_text" .. index, hidden)
   end
 
   local order = 12
