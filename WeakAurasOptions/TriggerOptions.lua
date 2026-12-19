@@ -358,6 +358,249 @@ local function ChangeProgressSourceForTriggerDown(records, data, triggernum)
   OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeTriggerModeForTriggerDown(records, data, triggernum)
+  if data.triggers.activeTriggerMode == triggernum then
+    tinsert(records, {
+      uid = data.uid,
+      actionType = "set",
+      path = {"triggers", "activeTriggerMode"},
+      payload = triggernum + 1
+    })
+  elseif data.triggers.activeTriggerMode == triggernum + 1 then
+    tinsert(records, {
+      uid = data.uid,
+      actionType = "set",
+      path = {"triggers", "activeTriggerMode"},
+      payload = triggernum
+    })
+  end
+end
+
+local ChangeTextReplacementForDeleteTrigger
+local ChangeTextReplacementForDuplicateTrigger
+local ChangeTextReplacementForTriggerDown
+
+-- What follows is a true work of art. Adjusting text replacements when triggers are deleted/moved or duplicated
+do
+  --- @class symbolPosition
+  --- @field symbol string
+  --- @field oldSymbol string?
+  --- @field startPos number
+  --- @field endPos number
+
+  --- @param base table
+  --- @param path (string|number)[]
+  --- @return string[], string[], string
+  local function GetPropertyPaths(base, path)
+    if #path == 0 then
+      return {"displayText"}, {}, "displayText_format_"
+    elseif path[1] == "subRegions" then
+      local propertyPath = CopyTable(path)
+      tinsert(propertyPath, "text_text")
+      local formatPath = CopyTable(path)
+      return propertyPath, formatPath, "text_text_format_"
+    elseif path[1] == "actions" then
+      local propertyPath = CopyTable(path)
+      tinsert(propertyPath, "message")
+      local formatPath = CopyTable(path)
+      return propertyPath, formatPath, "message_format_"
+    elseif path[1] == "conditions" then
+      if base.property == "chat" then
+        local propertyPath = CopyTable(path)
+        tinsert(propertyPath, "value")
+        tinsert(propertyPath, "message")
+        local formatPath = CopyTable(path)
+        tinsert(formatPath, "value")
+        return propertyPath, formatPath, "message_format_"
+      elseif base.property == "displayText" then
+        local propertyPath = CopyTable(path)
+        tinsert(propertyPath, "value")
+        return propertyPath, {}, "displayText_format_"
+      else -- Sub text: "^sub%.%d+%.text_text$"
+        local subRegionIndex = tonumber(base.property:match("^sub%.(%d+)%."))
+        local propertyPath = CopyTable(path)
+        tinsert(propertyPath, "value")
+        return propertyPath, {"subRegions", subRegionIndex}, "text_text_format_"
+      end
+    end
+  end
+
+  local function GetFromPath(data, path)
+    local tbl = data
+    for _, key in ipairs(path) do
+      if type(tbl) ~= "table" then
+        return
+      end
+      tbl = tbl[key]
+    end
+    return tbl
+  end
+
+  local function CreateRecords(records, data, perSymbolCallback)
+    -- First we gather all replacements, that is oldSymbol -> newSymbol and their string positions
+    -- via ContainsPlaceHoldersPredicate
+    -- For the simple string change, that's easy enough. For the format replacement, we remember
+    -- the replacements we need to do in formatReplacements
+    local formatReplacements = {}
+    local function Change(base, path)
+      local propertyPath, formatBasePath, formatPrefix = GetPropertyPaths(base, path)
+
+      --- @type symbolPosition[]
+      local replacements = {}
+
+      local function symbolCallback(symbol, startPos, endPos)
+        perSymbolCallback(replacements, {symbol = symbol, startPos = startPos, endPos = endPos})
+      end
+
+      local text = GetFromPath(data, propertyPath)
+
+      if type(text) == "string" then
+        OptionsPrivate.Private.ContainsPlaceHoldersPredicate(text, symbolCallback, false)
+
+        for i = #replacements, 1, -1 do
+          local replacement = replacements[i]
+          text = string.sub(text, 1, replacement.startPos - 1)
+                 .. replacement.symbol
+                 .. string.sub(text, replacement.endPos + 1)
+        end
+
+        if #replacements > 0 then
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = propertyPath,
+            payload = text
+          })
+
+          for i = #replacements, 1, -1 do
+            local replacement = replacements[i]
+            local base = GetFromPath(data, formatBasePath)
+            if base then
+              formatReplacements[base] = formatReplacements[base] or {}
+              formatReplacements[base][formatPrefix] = formatReplacements[base][formatPrefix] or {}
+              formatReplacements[base][formatPrefix][replacement.oldSymbol] = {
+                formatBasePath = formatBasePath,
+                newSymbol = replacement.symbol
+              }
+            end
+          end
+        end
+      end
+    end
+
+    OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, OptionsPrivate.Private.MatcherForEachText(), Change)
+
+    -- On e.g. deleting a trigger, the settings for e.g. %3.p and %2.p need to be moved to %2.p and %1.p,
+    -- naively that would simply shift them down one number, and set the old settings to nil
+    -- But that would conflict on the %2.p settings. So we need to track which settings we set and only unset
+    -- the settings that we don't override. Records for these are kept in setToNilRecords, and pathSet are the path
+    -- we set, and thus don't want to nil
+
+    -- Unfortunately to figure out what the "settings" are, we need to iterate every key and check if starts with
+    -- the formatPrefix + symbol
+
+    --- @type actionRecord[]
+    local setToNilRecords = {}
+
+    --- @type string[]
+    local pathSet = {}
+
+    for base, baseData in pairs(formatReplacements) do
+      for key, value in pairs(base) do
+        for formatPrefix, formatPrefixData in pairs(baseData) do
+          if type(key) == "string" and key:sub(1, formatPrefix:len()) == formatPrefix then
+            for oldSymbol, replacementData in pairs(formatPrefixData) do
+              local symbolStart = formatPrefix:len() + 1
+              if key:sub(symbolStart, symbolStart + #oldSymbol) == oldSymbol .. "_" then
+                local path = CopyTable(replacementData.formatBasePath)
+                tinsert(path, formatPrefix .. replacementData.newSymbol .. key:sub(symbolStart + #oldSymbol))
+                tinsert(records, {
+                  actionType = "set",
+                  uid = data.uid,
+                  path = path,
+                  payload = value
+                })
+
+                pathSet[table.concat(path, ".")] = true
+
+                local oldPath = CopyTable(replacementData.formatBasePath)
+                tinsert(oldPath, key)
+
+                tinsert(setToNilRecords, {
+                  actionType = "set",
+                  uid = data.uid,
+                  path = oldPath,
+                  payload = nil
+                })
+              end
+            end
+          end
+        end
+      end
+    end
+
+    for _, record in ipairs(setToNilRecords) do
+      local path = table.concat(record.path, ".")
+      if not pathSet[path] then
+        tinsert(records, record)
+      end
+    end
+  end
+
+  ---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+  ChangeTextReplacementForDeleteTrigger = function(records, data, triggernum)
+    CreateRecords(records, data, function(replacements, symbol)
+      local trigger, sym = symbol.symbol:match("^(%d+)%.(.+)")
+      trigger = tonumber(trigger)
+      if trigger and trigger == triggernum then
+        tinsert(replacements, {startPos = symbol.startPos,
+                               endPos = symbol.endPos,
+                               symbol = sym,
+                               oldSymbol = symbol.symbol})
+      elseif trigger and trigger > triggernum then
+        tinsert(replacements, {startPos = symbol.startPos,
+                               endPos = symbol.endPos,
+                               symbol = tostring(trigger - 1) .. "." .. sym,
+                               oldSymbol = symbol.symbol})
+      end
+    end)
+  end
+
+  ---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+  ChangeTextReplacementForDuplicateTrigger = function(records, data, triggernum)
+    CreateRecords(records, data, function(replacements, symbol)
+      local trigger, sym = symbol.symbol:match("^(%d+)%.(.+)")
+      trigger = tonumber(trigger)
+      if trigger and trigger > triggernum then
+        tinsert(replacements, {startPos = symbol.startPos,
+                              endPos = symbol.endPos,
+                              symbol = tostring(trigger + 1) .. "." .. sym,
+                              oldSymbol = symbol.symbol})
+      end
+    end)
+  end
+
+  ---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+  ChangeTextReplacementForTriggerDown = function(records, data, triggernum)
+    CreateRecords(records, data, function(replacements, symbol)
+      local trigger, sym = symbol.symbol:match("^(%d+)%.(.+)")
+      trigger = tonumber(trigger)
+      if trigger and trigger == triggernum then
+        tinsert(replacements, {startPos = symbol.startPos,
+                              endPos = symbol.endPos,
+                              symbol = tostring(trigger + 1) .. "." .. sym,
+                              oldSymbol = symbol.symbol})
+      elseif trigger and trigger == triggernum + 1 then
+        tinsert(replacements, {startPos = symbol.startPos,
+                              endPos = symbol.endPos,
+                              symbol = tostring(triggernum) .. "." .. sym,
+                              oldSymbol = symbol.symbol})
+      end
+    end)
+  end
+end
+
 ---@type fun(data: auraData, i: number): boolean
 local function moveTriggerDownImpl(data, i)
   if (i < 1 or i >= #data.triggers) then
@@ -373,6 +616,8 @@ local function moveTriggerDownImpl(data, i)
 
   ChangeConditionsForTriggerDown(records, data, i)
   ChangeProgressSourceForTriggerDown(records, data, i)
+  ChangeTriggerModeForTriggerDown(records, data, i)
+  ChangeTextReplacementForTriggerDown(records, data, i)
 
   tinsert(records, {
     actionType = "collapseMoveDown",
@@ -397,10 +642,6 @@ function OptionsPrivate.GetTriggerTitle(data, triggernum)
   if data.triggers[triggernum] then
     local trigger = data.triggers[triggernum].trigger
     if trigger then
-      local event_prototype = OptionsPrivate.Private.event_prototypes[trigger.event]
-      if not event_prototype then
-        return L["Trigger %i: %s"]:format(triggernum, L["Unknown Trigger Type"])
-      end
       local triggerType = trigger.type
       local name
       if triggerType == "aura2" then
@@ -408,6 +649,10 @@ function OptionsPrivate.GetTriggerTitle(data, triggernum)
       elseif triggerType == "custom" then
         name = L["Custom"]
       else
+        local event_prototype = OptionsPrivate.Private.event_prototypes[trigger.event]
+        if not event_prototype then
+          return L["Trigger %i: %s"]:format(triggernum, L["Unknown Trigger Type"])
+        end
         name = event_prototype.name
       end
       return L["Trigger %i: %s"]:format(triggernum, name)
@@ -463,6 +708,40 @@ local function ChangeProgressSourceForDuplicateTrigger(records, data, triggernum
   OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeTriggerModeForDeleteTrigger(records, data, triggernum)
+  if data.triggers.activeTriggerMode == triggernum then
+    tinsert(records, {
+      uid = data.uid,
+      actionType = "set",
+      path = {"triggers", "activeTriggerMode"},
+      payload = OptionsPrivate.Private.trigger_modes.first_active
+    })
+  elseif data.triggers.activeTriggerMode and data.triggers.activeTriggerMode > triggernum then
+    tinsert(records, {
+      uid = data.uid,
+      actionType = "set",
+      path = {"triggers", "activeTriggerMode"},
+      payload = data.triggers.activeTriggerMode - 1
+    })
+  end
+end
+
+---@type fun(records: actionRecord[], data: auraData, triggernum: number)
+local function ChangeTriggerModeForDuplicateTrigger(records, data, triggernum)
+  if data.triggers.activeTriggerMode and data.triggers.activeTriggerMode > triggernum then
+    tinsert(records, {
+      uid = data.uid,
+      actionType = "set",
+      path = {"triggers", "activeTriggerMode"},
+      payload = data.triggers.activeTriggerMode + 1
+    })
+  end
+end
+
+---@param options any
+---@param data auraData
+---@param triggernum number
 function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
   options.__title = OptionsPrivate.GetTriggerTitle(data, triggernum)
   options.__order = triggernum * 10
@@ -511,6 +790,8 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
       })
       ChangeConditionsForDuplicateTrigger(records, data, triggernum)
       ChangeProgressSourceForDuplicateTrigger(records, data, triggernum)
+      ChangeTriggerModeForDuplicateTrigger(records, data, triggernum)
+      ChangeTextReplacementForDuplicateTrigger(records, data, triggernum)
 
       local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "trigger", {triggernum})
       tinsert(records, {
@@ -553,6 +834,8 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
 
         ChangeConditionsForDeleteTrigger(records, data, triggernum)
         ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
+        ChangeTriggerModeForDeleteTrigger(records, data, triggernum)
+        ChangeTextReplacementForDeleteTrigger(records, data, triggernum)
 
         tinsert(records, {
           actionType = "collapseRemove",

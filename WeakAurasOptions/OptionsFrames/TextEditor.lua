@@ -1018,6 +1018,19 @@ local function ConstructTextEditor(frame)
     return texts
   end
 
+  ---@param data AuraData
+  ---@param path (string|number)[]
+  ---@return boolean
+  local function ParentPathExists(data, path)
+    for i = 1, #path - 1 do
+      data = data[path[i]]
+      if type(data) ~= "table" then
+        return false
+      end
+    end
+    return true
+  end
+
   function group.Close(self)
     if self.setOnParent then
       if self.timeMachine then
@@ -1039,12 +1052,23 @@ local function ConstructTextEditor(frame)
         local records = {}
         for child in OptionsPrivate.Private.TraverseLeafsOrAura(self.data) do
           local text = editor.combinedText and (textById[child.id] or "") or editor:GetText()
-          tinsert(records, {
-            uid = child.uid,
-            actionType = "set",
-            path = self.multipath and self.path[child.id] or self.path,
-            payload = text
-          })
+          local path
+          if self.multipath then
+            path = self.path[child.id]
+          else
+            path = self.path
+          end
+          if path then
+            local data = OptionsPrivate.Private.GetDataByUID(child.uid)
+            if ParentPathExists(data, path) then
+              tinsert(records, {
+                uid = child.uid,
+                actionType = "set",
+                path = path,
+                payload = text
+              })
+            end
+          end
         end
         OptionsPrivate.Private.TimeMachine:AppendMany(records)
       else

@@ -73,7 +73,10 @@ local function GetCustomTriggerOptions(data, triggernum)
         end
       end,
       order = 8.1,
-      hidden = function() return not (trigger.type == "custom" and trigger.custom_type ~= nil and trigger.check ~= "update") end,
+      hidden = function()
+        return not (trigger.type == "custom" and
+                      (trigger.custom_type == "event" or (trigger.custom_type ~= nil and trigger.check ~= "update")))
+      end,
       get = function() return trigger.events end,
       set = function(info, v)
         OptionsPrivate.Private.TimeMachine:Append({
@@ -396,7 +399,7 @@ local function GetCustomTriggerOptions(data, triggernum)
   local function hideCustomDuration()
     return not (trigger.type == "custom"
       and (trigger.custom_type == "status"
-           or (trigger.custom_type == "event" and (trigger.custom_hide ~= "timed" or trigger.dynamicDuration))))
+           or (trigger.custom_type == "event" and (trigger.custom_hide == "custom" or trigger.dynamicDuration))))
   end
   OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Duration Info"], "custom_duration", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#duration-info",
                           16, hideCustomDuration, appendToTriggerPath("customDuration"), false, { multipath = false});
@@ -419,16 +422,18 @@ local function GetCustomTriggerOptions(data, triggernum)
       if data.controlledChildren then
         OptionsPrivate.Private.TimeMachine:StartTransaction()
         for child in OptionsPrivate.Private.TraverseLeafs(data) do
-          local trigger = child.triggers[triggernum].trigger
-          for j = i, 7 do
-            if trigger["customOverlay" .. (j)] ~= trigger["customOverlay" .. (j + 1)] then
-              OptionsPrivate.Private.TimeMachine:Append({
-                    uid = child.uid,
-                    actionType = "set",
-                    path = {"triggers", triggernum, "trigger", "customOverlay" .. j},
-                    payload = trigger["customOverlay" .. (j + 1)]
-                  })
-              end
+          if child.triggers[triggernum] then
+            local trigger = child.triggers[triggernum].trigger
+            for j = i, 7 do
+              if trigger["customOverlay" .. (j)] ~= trigger["customOverlay" .. (j + 1)] then
+                OptionsPrivate.Private.TimeMachine:Append({
+                      uid = child.uid,
+                      actionType = "set",
+                      path = {"triggers", triggernum, "trigger", "customOverlay" .. j},
+                      payload = trigger["customOverlay" .. (j + 1)]
+                    })
+                end
+            end
           end
         end
         OptionsPrivate.Private.TimeMachine:Commit()
@@ -506,12 +511,17 @@ local function GetGenericTriggerOptions(data, triggernum)
         return trigger.event
       end,
       set = function(info, v)
-        OptionsPrivate.Private.TimeMachine:Append({
+        --- @type actionRecord[]
+        local records = {}
+        tinsert(records, {
           actionType = "set",
           uid = data.uid,
           path = {"triggers", triggernum, "trigger", "event"},
           payload = v
         })
+
+        OptionsPrivate.Private.SetDefaultsForTrigger(data, triggernum, trigger.type, v, records)
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
       end,
     }
   end
@@ -540,6 +550,15 @@ local function GetGenericTriggerOptions(data, triggernum)
           path = {"triggers", triggernum, "trigger", "subeventPrefix"},
           payload = v
         })
+
+        if not OptionsPrivate.Private.subevent_actual_prefix_types[v] then
+          OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "subeventSuffix"},
+          payload = ""
+        })
+        end
       end
     },
     subeventSuffix = {

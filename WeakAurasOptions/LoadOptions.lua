@@ -95,32 +95,51 @@ end
 local loadTimeMachineEffects = {"load", "sortDisplayButtons"}
 local updateThumbnailEffects = {"updateThumbnail"}
 
----@type fun(uid: string, triggernum: number, field: string, value: any, multiEntry?: boolean, entryNumber?: number, updateThumbnail?: boolean): actionRecord
+---@type fun(uid: string, triggernum: number, field: string, value: any, multiEntry?: boolean, entryNumber?: number, updateThumbnail?: boolean): actionRecord[]
 local function setValue(uid, triggernum, field, value, multiEntry, entryNumber, updateThumbnail)
-  local path = triggernum ~= nil and { "triggers", triggernum, "trigger", field } or { "load", field }
+
   local timeMachineEffects
   if triggernum == nil then
     timeMachineEffects = loadTimeMachineEffects
   elseif updateThumbnail then
     timeMachineEffects = updateThumbnailEffects
   end
-  local actionType = "set"
-  local payload = value
+
+--- @type actionRecord[]
+  local records = {}
+
   if multiEntry then
     if value == "" or value == nil then
-      actionType = "remove"
-      payload = entryNumber
+      local path = triggernum ~= nil and { "triggers", triggernum, "trigger", field } or { "load", field }
+      tinsert(records, {
+        actionType = "removeForceTables",
+        uid = uid,
+        path = path,
+        payload = entryNumber,
+        effects = timeMachineEffects
+      })
     else
-      tinsert(path, entryNumber)
+      local path = triggernum ~= nil and { "triggers", triggernum, "trigger", field, entryNumber } or { "load", field, entryNumber }
+
+      tinsert(records, {
+        actionType = "setForceTables",
+        uid = uid,
+        path = path,
+        payload = value,
+        effects = timeMachineEffects
+      })
     end
+  else
+    local path = triggernum ~= nil and { "triggers", triggernum, "trigger", field } or { "load", field }
+    tinsert(records, {
+      actionType = "set",
+      uid = uid,
+      path = path,
+      payload = value,
+      effects = timeMachineEffects
+    })
   end
-  return {
-    uid = uid,
-    actionType = actionType,
-    path = path,
-    payload = payload,
-    effects = timeMachineEffects
-  }
+  return records
 end
 
 ---@type fun(prototype: prototypeData, data: auraData, startorder: number, triggernum: number, triggertype: string): table
@@ -512,7 +531,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 return getValueWithUse(trigger, use, realname.."_operator", multiEntry, entryNumber)
               end,
               set = function(info, v)
-                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
+                OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
               end
             };
             order = order + 1;
@@ -527,7 +546,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             desc = arg.desc,
             get = function() return getValueWithUse(trigger, use, realname, multiEntry, entryNumber) end,
             set = function(info, v)
-              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
+              OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -566,7 +585,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               return getValueWithUse(trigger, use, realname, multiEntry, entryNumber, arg.type == "tristatestring")
             end,
             set = function(info, v)
-              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
+              OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1
@@ -593,7 +612,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             values = OptionsPrivate.Private.string_operator_types,
             get = function() return getValueWithUse(trigger, use, realname.."_operator", multiEntry, entryNumber) end,
             set = function(info, v)
-              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
+              OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname.."_operator", v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -606,7 +625,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             validate = validate,
             get = function() return getValueWithUse(trigger, use, realname, multiEntry, entryNumber) end,
             set = function(info, v)
-              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
+              OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail))
             end
           };
           order = order + 1;
@@ -619,7 +638,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               hidden = disabled or hidden,
               get = function() return getValueWithUse(trigger, use, realname.."_caseInsensitive", multiEntry, entryNumber) end,
               set = function(info, v)
-                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname.."_caseInsensitive", v, multiEntry, entryNumber, arg.updateThumbnail))
+                OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname.."_caseInsensitive", v, multiEntry, entryNumber, arg.updateThumbnail))
               end
             };
             order = order + 1;
@@ -649,7 +668,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 return getValue(trigger, "use_exact_"..realname, multiEntry, entryNumber)
               end,
               set = function(info, v)
-                OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, "use_exact_"..realname, v, multiEntry, entryNumber, arg.updateThumbnail))
+                OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, "use_exact_"..realname, v, multiEntry, entryNumber, arg.updateThumbnail))
               end,
             };
             order = order + 1;
@@ -782,7 +801,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                   fixedInput = CorrectItemName(v);
                 end
               end
-              OptionsPrivate.Private.TimeMachine:Append(setValue(data.uid, triggernum, realname, fixedInput, multiEntry, entryNumber, arg.updateThumbnail))
+              OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname, fixedInput, multiEntry, entryNumber, arg.updateThumbnail))
             end,
             control = "WeakAurasInputFocus",
           };
@@ -841,7 +860,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               return trigger[realname] or nil;
             end,
             set = function(info, v)
-              local records = {setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail)}
+              local records = setValue(data.uid, triggernum, realname, v, multiEntry, entryNumber, arg.updateThumbnail)
               if((arg.type == "unit" or arg.type == "currency") and v == "member") then
                 tinsert(records, {
                   uid = data.uid,
@@ -854,17 +873,19 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                   uid = data.uid,
                   actionType = "set",
                   path = appendPath(basePath, realname),
-                  payload = arg.type == "unit" and UnitName("player") or nil,
+                  payload = arg.type == "unit" and "" or nil,
                   effects = timeMachineEffects
                 })
               else
-                tinsert(records, {
-                  uid = data.uid,
-                  actionType = "set",
-                  path = appendPath(basePath, "use_specific_"..realname),
-                  payload = nil,
-                  effects = timeMachineEffects
-                })
+                if trigger["use_specific_"..realname] then
+                  tinsert(records, {
+                    uid = data.uid,
+                    actionType = "set",
+                    path = appendPath(basePath, "use_specific_"..realname),
+                    payload = nil,
+                    effects = timeMachineEffects
+                  })
+                end
               end
               OptionsPrivate.Private.TimeMachine:AppendMany(records)
             end
@@ -888,12 +909,24 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 end,
               get = function() return true end,
               set = function(info, v)
-                OptionsPrivate.Private.TimeMachine:Append({
+                --- @type actionRecord[]
+                local records = {}
+                tinsert(records, {
                   uid = data.uid,
                   actionType = "set",
                   path = appendPath(basePath, "use_specific_"..realname),
                   payload = nil
                 })
+
+                tinsert(records, {
+                  uid = data.uid,
+                  actionType = "set",
+                  path = appendPath(basePath, realname),
+                  payload = "player",
+                  effects = timeMachineEffects
+                })
+
+                OptionsPrivate.Private.TimeMachine:AppendMany(records)
               end
             }
             order = order + 1;

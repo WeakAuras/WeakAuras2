@@ -3,7 +3,7 @@ local AddonName = ...
 ---@class Private
 local Private = select(2, ...)
 
-local internalVersion = 90
+local internalVersion = 91
 
 -- Lua APIs
 local insert = table.insert
@@ -4094,6 +4094,18 @@ Private.AddProgressSourceMetaData = function(data, progressSource)
   end
 end
 
+---@param data auraData
+---@param triggernum number
+---@param triggerType triggerTypes
+---@param triggerEvent string
+---@param records actionRecord[]
+Private.SetDefaultsForTrigger = function(data, triggernum, triggerType, triggerEvent, records)
+  local triggerSystem = triggerType and triggerTypes[triggerType]
+  if triggerSystem and triggerSystem.SetDefaultsForTrigger then
+    triggerSystem.SetDefaultsForTrigger(data, triggernum, triggerType, triggerEvent, records)
+  end
+end
+
 do
   local tm = Private.TreeMatcher
 
@@ -4109,6 +4121,48 @@ do
 
   function Private.MatcherForEachProgressSource()
     return progressSourceMatcher
+  end
+
+  --- @param data auraData
+  --- @return boolean
+  local isTextRegion = function(data)
+    return data.regionType == "text"
+  end
+
+  --- @param data subRegionData
+  --- @return boolean
+  local isTextSubRegion = function(data)
+    return data.type == "subtext"
+  end
+
+  --- @param data conditionChange
+  local function isTextChange(data)
+    if not data.property then
+      return false
+    end
+    return data.property == "displayText" or data.property:match("^sub%.%d+%.text_text$") ~= nil
+  end
+
+  --- @param data conditionChange
+  local function isChatAction(data)
+    if not data.property then
+      return false
+    end
+    return data.property == "chat"
+  end
+
+  local textMatcher = {
+    tm.either({tm.assert(isTextRegion)},
+              {tm.literal("subRegions"), tm.any(), tm.assert(isTextSubRegion)},
+              {tm.literal("conditions"), tm.any(), tm.literal("changes"), tm.any(), tm.assert(isTextChange)},
+              {tm.literal("conditions"), tm.any(), tm.literal("changes"), tm.any(), tm.assert(isChatAction)},
+              {tm.literal("actions"), tm.literal("start")},
+              {tm.literal("actions"), tm.literal("finish")}
+            )
+  }
+
+  function Private.MatcherForEachText()
+    return textMatcher
   end
 end
 
@@ -5317,7 +5371,7 @@ local function ContainsPlaceHolders(textStr, symbolFunc, checkDoublePercent)
     elseif state == 2 or state == 3 then
       if nextState == 0 or nextState == 1 then
         local symbol = string.sub(textStr, start, currentPos - 1)
-        if symbolFunc(symbol) then
+        if symbolFunc(symbol, start, currentPos -1) then
           return true
         end
       end
@@ -5329,7 +5383,7 @@ local function ContainsPlaceHolders(textStr, symbolFunc, checkDoublePercent)
 
   if state == 2 then
     local symbol = string.sub(textStr, start, currentPos - 1)
-    if symbolFunc(symbol) then
+    if symbolFunc(symbol, start, currentPos -1) then
       return true
     end
   end

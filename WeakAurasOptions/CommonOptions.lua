@@ -1100,10 +1100,10 @@ local function CreateSetAllTimeMachine(subOption, getAll)
       end
     end
 
+    OptionsPrivate.Private.TimeMachine:Commit()
+
     OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
     OptionsPrivate.Private.pauseOptionsProcessing(false);
-
-    OptionsPrivate.Private.TimeMachine:Commit()
   end
 end
 
@@ -2191,18 +2191,22 @@ local function AddCommonTriggerOptions(options, data, triggernum, doubleWidth)
           effects = {"updateThumbnail"}
       })
 
+      local effectiveEvent = trigger.event
+
       local prototype = trigger.event and OptionsPrivate.Private.event_prototypes[trigger.event];
       if OptionsPrivate.Private.event_categories[v] and OptionsPrivate.Private.event_categories[v].default then
         if not prototype or prototype.type ~= v then
+          effectiveEvent = OptionsPrivate.Private.event_categories[v].default
           tinsert(records, {
             actionType = "set",
             uid = data.uid,
             path = {"triggers", triggernum, "trigger", "event"},
-            payload = OptionsPrivate.Private.event_categories[v].default
+            payload = effectiveEvent
           })
         end
       end
 
+      OptionsPrivate.Private.SetDefaultsForTrigger(data, triggernum, v, effectiveEvent, records)
       OptionsPrivate.Private.TimeMachine:AppendMany(records)
     end,
   }
@@ -2235,7 +2239,7 @@ local function AddTriggerGetterSetter(options, data, triggernum)
               payload = nil
             end
           else
-            if trigger[key][index] then
+            if type(trigger[key]) == "table" and trigger[key][index] then
               payload = nil
             else
               payload = true
@@ -2243,7 +2247,8 @@ local function AddTriggerGetterSetter(options, data, triggernum)
           end
 
           if payload == nil
-            and (next(trigger[key]) == nil or next(trigger[key], (next(trigger[key]))) == nil)
+            -- If the current value is not a table, or an otherwise empty table, delete it
+            and (type(trigger[key]) ~= "table" or next(trigger[key]) == nil or next(trigger[key], (next(trigger[key]))) == nil)
           then
             OptionsPrivate.Private.TimeMachine:Append({
               actionType = "set",
@@ -2252,12 +2257,21 @@ local function AddTriggerGetterSetter(options, data, triggernum)
               payload = nil
             })
           else
-            OptionsPrivate.Private.TimeMachine:Append({
-              actionType = "set",
-              uid = data.uid,
-              path = {"triggers", triggernum, "trigger", key, index},
-              payload = payload
-            })
+            if type(trigger[key]) ~= "table" then
+              OptionsPrivate.Private.TimeMachine:Append({
+                actionType = "set",
+                uid = data.uid,
+                path = {"triggers", triggernum, "trigger", key},
+                payload = { [index] = payload }
+              })
+            else
+              OptionsPrivate.Private.TimeMachine:Append({
+                actionType = "set",
+                uid = data.uid,
+                path = {"triggers", triggernum, "trigger", key, index},
+                payload = payload
+              })
+            end
           end
         end
       else

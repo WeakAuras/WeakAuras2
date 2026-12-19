@@ -2265,8 +2265,8 @@ end
 Private.AddTargetConditionEvents = AddTargetConditionEvents
 
 local unitHelperFunctions = {
-  UnitChangedForceEventsWithPets = function(trigger, defaultUnit)
-    local unit = trigger.unit or defaultUnit
+  UnitChangedForceEventsWithPets = function(trigger)
+    local unit = trigger.unit
     local events = {}
     local includePets = trigger.use_includePets == true and trigger.includePets or nil
     if Private.multiUnitUnits[unit] then
@@ -2285,8 +2285,8 @@ local unitHelperFunctions = {
     return events
   end,
 
-  UnitChangedForceEvents = function(trigger, defaultUnit)
-    local unit = trigger.unit or defaultUnit
+  UnitChangedForceEvents = function(trigger)
+    local unit = trigger.unit
     local events = {}
     if Private.multiUnitUnits[unit] then
       for unit in pairs(Private.multiUnitUnits[unit]) do
@@ -2300,14 +2300,14 @@ local unitHelperFunctions = {
     return events
   end,
 
-  SpecificUnitCheck = function(trigger, defaultUnit)
+  SpecificUnitCheck = function(trigger)
     if not trigger.use_specific_unit then
       return "local specificUnitCheck = true\n"
     end
 
     return string.format([=[
       local specificUnitCheck = UnitIsUnit(%q, unit)
-    ]=], trigger.unit or defaultUnit)
+    ]=], trigger.unit)
   end
 }
 
@@ -2352,7 +2352,7 @@ Private.event_prototypes = {
   ["Unit Characteristics"] = {
     type = "unit",
     events = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       local result = {}
       AddUnitEventForEvents(result, unit, "UNIT_LEVEL")
       AddUnitEventForEvents(result, unit, "UNIT_FACTION")
@@ -2367,7 +2367,7 @@ Private.event_prototypes = {
       return result;
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       local result = {}
       AddUnitChangeInternalEvents(unit, result, nil, trigger.use_unitisunit and trigger.unitisunit or nil)
       AddUnitRoleChangeInternalEvents(unit, result)
@@ -2375,10 +2375,10 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       AddWatchedUnits(unit, nil, trigger.use_unitisunit and trigger.unitisunit or nil)
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEvents(trigger, "target") end,
+    force_events = unitHelperFunctions.UnitChangedForceEvents,
     name = L["Unit Characteristics"],
     init = function(trigger)
       local ret = [=[
@@ -2388,7 +2388,7 @@ Private.event_prototypes = {
         local name, realm = WeakAuras.UnitNameWithRealm(unit)
       ]=];
 
-      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger, "target")
+      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger)
 
       return ret:format(trigger.unit == "group" and "true" or "false", trigger.unitisunit or "");
     end,
@@ -2404,6 +2404,7 @@ Private.event_prototypes = {
         desc = Private.actual_unit_types_cast_tooltip,
         test = "true",
         store = true,
+        default = "target"
       },
       {
         name = "unitisunit",
@@ -2411,7 +2412,7 @@ Private.event_prototypes = {
         type = "unit",
         init = "UnitIsUnit(unit, extraUnit)",
         values = function(trigger)
-          if Private.multiUnitUnits[trigger.unit or "target"] then
+          if Private.multiUnitUnits[trigger.unit] then
             return Private.actual_unit_types
           else
             return Private.actual_unit_types_with_specific
@@ -3206,7 +3207,7 @@ Private.event_prototypes = {
     includePets = "true",
     progressType = "static",
     events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       if WeakAuras.IsClassicOrTBCOrWrath() then
         AddUnitEventForEvents(result, unit, "UNIT_HEALTH_FREQUENT")
@@ -3233,7 +3234,7 @@ Private.event_prototypes = {
       return result
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
       AddUnitChangeInternalEvents(unit, result, includePets)
@@ -3244,11 +3245,11 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
       AddWatchedUnits(unit, includePets)
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEventsWithPets(trigger, "player") end,
+    force_events = unitHelperFunctions.UnitChangedForceEventsWithPets,
     name = L["Health"],
     init = function(trigger)
       local ret = [=[
@@ -3257,7 +3258,7 @@ Private.event_prototypes = {
         local smart = %s
       ]=];
 
-      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger, "player")
+      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger)
 
       return ret:format(trigger.unit == "group" and "true" or "false");
     end,
@@ -3272,7 +3273,8 @@ Private.event_prototypes = {
         values = "actual_unit_types_cast",
         desc = Private.actual_unit_types_cast_tooltip,
         test = "true",
-        store = true
+        store = true,
+        default = "player"
       },
       {
         name = "health",
@@ -3702,7 +3704,7 @@ Private.event_prototypes = {
     type = "unit",
     progressType = "static",
     events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       AddUnitEventForEvents(result, unit, "UNIT_POWER_FREQUENT")
       AddUnitEventForEvents(result, unit, "UNIT_MAXPOWER")
@@ -3736,7 +3738,7 @@ Private.event_prototypes = {
       return result;
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
       AddUnitChangeInternalEvents(unit, result, includePets)
@@ -3761,17 +3763,17 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       if WeakAuras.IsClassicOrTBCOrWrath() and trigger.use_showCost and unit == "player" then
         WeakAuras.WatchForQueuedSpell()
       end
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
       AddWatchedUnits(unit, includePets)
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEventsWithPets(trigger, "player") end,
+    force_events = unitHelperFunctions.UnitChangedForceEventsWithPets,
     name = L["Power"],
     init = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local ret = {}
       table.insert(ret, ([=[
         unit = string.lower(unit)
@@ -3847,7 +3849,7 @@ Private.event_prototypes = {
         end
       end
 
-      table.insert(ret, unitHelperFunctions.SpecificUnitCheck(trigger, "player"))
+      table.insert(ret, unitHelperFunctions.SpecificUnitCheck(trigger))
 
       local canEnableShowCost = (not trigger.use_powertype or trigger.powertype ~= 99) and unit == "player";
       if (canEnableShowCost and trigger.use_showCost) then
@@ -3881,7 +3883,8 @@ Private.event_prototypes = {
         values = "actual_unit_types_cast",
         desc = Private.actual_unit_types_cast_tooltip,
         test = "true",
-        store = true
+        store = true,
+        default = "player"
       },
       {
         name = "powertype",
@@ -3908,7 +3911,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return (not trigger.use_powertype or trigger.powertype ~= 99) and unit == "player";
         end,
       },
@@ -3918,7 +3921,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return WeakAuras.IsRetail() and unit == 'player' and trigger.use_powertype and trigger.powertype == 4
         end,
         hidden = not WeakAuras.IsRetail()
@@ -3929,7 +3932,7 @@ Private.event_prototypes = {
         display = L["Charged Combo Points"],
         conditionType = "number",
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return WeakAuras.IsRetail() and unit == 'player'and trigger.use_powertype and trigger.powertype == 4
         end,
         hidden = true,
@@ -3954,7 +3957,7 @@ Private.event_prototypes = {
         conditionType = "select",
         store = true,
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return WeakAuras.IsCataOrMists() and unit == "player" and trigger.use_powertype and trigger.powertype == 26
         end,
       },
@@ -4240,7 +4243,7 @@ Private.event_prototypes = {
           return "back", type(state.cost) == "number" and state.cost;
         end,
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return trigger.use_showCost and (not trigger.use_powertype or trigger.powertype ~= 99) and unit == "player";
         end
       },
@@ -4253,7 +4256,7 @@ Private.event_prototypes = {
           return 0, 0
         end,
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return WeakAuras.IsRetail() and unit == 'player' and trigger.use_powertype and trigger.powertype == 4 and trigger.use_showChargedComboPoints
         end,
       },
@@ -4264,7 +4267,7 @@ Private.event_prototypes = {
     type = "unit",
     progressType = "static",
     events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       AddUnitEventForEvents(result, unit, "UNIT_POWER_FREQUENT")
       AddUnitEventForEvents(result, unit, "UNIT_NAME_UPDATE")
@@ -4279,7 +4282,7 @@ Private.event_prototypes = {
       return result
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = { }
       AddUnitChangeInternalEvents(unit, result)
       AddUnitRoleChangeInternalEvents(unit, result)
@@ -4287,10 +4290,10 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       AddWatchedUnits(unit)
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEvents(trigger, "player") end,
+    force_events = unitHelperFunctions.UnitChangedForceEvents,
     name = L["Alternate Power"],
     init = function(trigger)
       local ret = [=[
@@ -4299,7 +4302,7 @@ Private.event_prototypes = {
         local smart = %s
       ]=]
 
-      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger, "player")
+      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger)
 
       return ret:format(trigger.unit == "group" and "true" or "false");
     end,
@@ -4314,7 +4317,8 @@ Private.event_prototypes = {
         values = "actual_unit_types_cast",
         desc = Private.actual_unit_types_cast_tooltip,
         test = "true",
-        store = true
+        store = true,
+        default = "player"
       },
       {
         name = "power",
@@ -5296,7 +5300,7 @@ Private.event_prototypes = {
       end
     end,
     loadInternalEventFunc = function(trigger, untrigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0;
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5316,7 +5320,7 @@ Private.event_prototypes = {
     force_events = "SPELL_COOLDOWN_FORCE",
     name = L["Cooldown/Charges/Count"],
     loadFunc = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0;
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5328,7 +5332,7 @@ Private.event_prototypes = {
       end
     end,
     init = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5494,15 +5498,16 @@ Private.event_prototypes = {
         type = "spell",
         test = "true",
         showExactOption = true,
-        updateThumbnail = true
+        updateThumbnail = true,
+        default = 0
       },
       {
         name = "extra Cooldown Progress (Spell)",
         display = function(trigger)
           return function()
             local text = "";
-            local genericShowOn = trigger.genericShowOn or "showOnCooldown"
-            local track = trigger.track or "auto"
+            local genericShowOn = trigger.genericShowOn
+            local track = trigger.track
             if track == "charges" then
               text = L["Tracking Charge CDs"]
             elseif track == "cooldown" then
@@ -5767,7 +5772,7 @@ Private.event_prototypes = {
     type = "spell",
     events = {},
     loadInternalEventFunc = function(trigger, untrigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5776,7 +5781,7 @@ Private.event_prototypes = {
     end,
     name = L["Cooldown Ready Event"],
     loadFunc = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5785,7 +5790,7 @@ Private.event_prototypes = {
       WeakAuras.WatchSpellCooldown(spellName, false, useExact, followoverride)
     end,
     init = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5812,6 +5817,7 @@ Private.event_prototypes = {
         init = "arg",
         showExactOption = true,
         test = "match",
+        default = 0,
         updateThumbnail = true
       },
       {
@@ -5851,7 +5857,7 @@ Private.event_prototypes = {
     type = "spell",
     events = {},
     loadInternalEventFunc = function(trigger, untrigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5860,7 +5866,7 @@ Private.event_prototypes = {
     end,
     name = L["Charges Changed Event"],
     loadFunc = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5869,7 +5875,7 @@ Private.event_prototypes = {
       WeakAuras.WatchSpellCooldown(spellName, false, useExact, followoverride)
     end,
     init = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -5896,6 +5902,7 @@ Private.event_prototypes = {
         init = "arg",
         showExactOption = true,
         test = "match",
+        default = 0,
         updateThumbnail = true
       },
       {
@@ -5958,7 +5965,7 @@ Private.event_prototypes = {
     type = "item",
     events = {},
     internal_events = function(trigger, untrigger)
-      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName or "0")
+      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName)
       local events = {
         "ITEM_COOLDOWN_READY:" .. itemName,
         "ITEM_COOLDOWN_CHANGED:" .. itemName,
@@ -5975,14 +5982,14 @@ Private.event_prototypes = {
     force_events = "ITEM_COOLDOWN_FORCE",
     name = L["Cooldown Progress (Item)"],
     loadFunc = function(trigger)
-      WeakAuras.WatchItemCooldown(trigger.itemName or 0)
+      WeakAuras.WatchItemCooldown(trigger.itemName)
       if (trigger.use_showgcd) then
         WeakAuras.WatchGCD();
       end
     end,
     init = function(trigger)
-      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName or "0")
-      local genericShowOn = trigger.genericShowOn or "showAlways"
+      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName)
+      local genericShowOn = trigger.genericShowOn
       local ret = [=[
         local itemname = %s;
         local name = C_Item.GetItemInfo(itemname or 0) or "Invalid"
@@ -6009,8 +6016,8 @@ Private.event_prototypes = {
                         "[[" .. genericShowOn .. "]]");
     end,
     GetNameAndIcon = function(trigger)
-      local name = C_Item.GetItemInfo(trigger.itemName or 0)
-      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName or 0)
+      local name = C_Item.GetItemInfo(trigger.itemName)
+      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName)
       return name, icon
     end,
     statesParameter = "one",
@@ -6021,6 +6028,7 @@ Private.event_prototypes = {
         display = L["Item"],
         type = "item",
         test = "true",
+        default = 0,
         updateThumbnail = true
       },
       {
@@ -6178,7 +6186,7 @@ Private.event_prototypes = {
       end
     end,
     init = function(trigger)
-      local genericShowOn = trigger.genericShowOn or "showAlways"
+      local genericShowOn = trigger.genericShowOn
       local ret = [[
         local showgcd = %s
         local itemSlot = %s
@@ -6376,11 +6384,11 @@ Private.event_prototypes = {
     type = "item",
     events = {},
     internal_events = function(trigger)
-      return { "ITEM_COOLDOWN_READY:" .. (trigger.itemName or 0) }
+      return { "ITEM_COOLDOWN_READY:" .. (trigger.itemName) }
     end,
     name = L["Cooldown Ready Event (Item)"],
     loadFunc = function(trigger)
-      WeakAuras.WatchItemCooldown(trigger.itemName or 0)
+      WeakAuras.WatchItemCooldown(trigger.itemName)
     end,
     init = function(trigger)
       local ret = [[
@@ -6389,12 +6397,12 @@ Private.event_prototypes = {
         local itemId, _, _, _, icon = C_Item.GetItemInfoInstant(itemName)
       ]]
 
-      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName or "0")
+      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName)
       return ret:format(itemName)
     end,
     GetNameAndIcon = function(trigger)
-      local name = C_Item.GetItemInfo(trigger.itemName or 0)
-      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName or 0)
+      local name = C_Item.GetItemInfo(trigger.itemName)
+      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName)
       return name, icon
     end,
     statesParameter = "one",
@@ -6405,7 +6413,8 @@ Private.event_prototypes = {
         display = L["Item"],
         type = "item",
         init = "arg",
-        updateThumbnail = true
+        updateThumbnail = true,
+        default = 0
       },
       {
         name = "itemId",
@@ -6443,7 +6452,7 @@ Private.event_prototypes = {
     events = {},
     internal_events = function(trigger)
       return {
-        "ITEM_SLOT_COOLDOWN_READY:" .. (trigger.itemSlot or 0)
+        "ITEM_SLOT_COOLDOWN_READY:" .. (trigger.itemSlot)
       }
     end,
     name = L["Cooldown Ready Event (Slot)"],
@@ -6461,12 +6470,12 @@ Private.event_prototypes = {
         local icon = GetInventoryItemTexture("player", itemSlot)
       ]]
 
-      return ret:format(trigger.itemSlot or 0)
+      return ret:format(trigger.itemSlot)
     end,
     GetNameAndIcon = function(trigger)
-      local item = GetInventoryItemID("player", trigger.itemSlot or 0)
+      local item = GetInventoryItemID("player", trigger.itemSlot)
       local name = item and C_Item.GetItemInfo(item) or nil
-      local icon = GetInventoryItemTexture("player", trigger.itemSlot or 0)
+      local icon = GetInventoryItemTexture("player", trigger.itemSlot)
       return name, icon
     end,
     statesParameter = "one",
@@ -6478,7 +6487,8 @@ Private.event_prototypes = {
         type = "select",
         values = "item_slot_types",
         init = "arg",
-        updateThumbnail = true
+        updateThumbnail = true,
+        default = 1
       },
       {
         name = "itemId",
@@ -6635,7 +6645,7 @@ Private.event_prototypes = {
       ]=];
       return ret:format(
         (trigger.use_inverse and "true" or "false"),
-        trigger.hand or "main",
+        trigger.hand,
         trigger.use_remaining and tonumber(trigger.remaining or 0) or "nil",
         trigger.remaining_operator or "<"
       );
@@ -6658,7 +6668,8 @@ Private.event_prototypes = {
         display = L["Weapon"],
         type = "select",
         values = "swing_types",
-        test = "true"
+        test = "true",
+        default = "main"
       },
       {
         name = "duration",
@@ -6743,7 +6754,7 @@ Private.event_prototypes = {
       }
     end,
     loadInternalEventFunc = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -6754,7 +6765,7 @@ Private.event_prototypes = {
     name = L["Spell Usable"],
     statesParameter = "one",
     loadFunc = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -6763,7 +6774,7 @@ Private.event_prototypes = {
       WeakAuras.WatchSpellCooldown(spellName, false, useExact, followoverride)
     end,
     init = function(trigger)
-      local spellName = type(trigger.spellName) ~= "table" and trigger.spellName or 0
+      local spellName = trigger.spellName
       if type(trigger.spellName) == "string" then
         spellName = select(7, Private.ExecEnv.GetSpellInfo(spellName)) or 0
       end
@@ -6816,6 +6827,7 @@ Private.event_prototypes = {
         test = "true",
         showExactOption = true,
         store = true,
+        default = 0,
         updateThumbnail = true
       },
       {
@@ -7753,7 +7765,7 @@ Private.event_prototypes = {
       end
     end,
     init = function(trigger)
-      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName or "0")
+      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName)
       local ret = [[
         local itemName = %s
         local exactSpellMatch = %s
@@ -7785,7 +7797,8 @@ Private.event_prototypes = {
         display = L["Item"],
         type = "item",
         showExactOption = true,
-        test = "true"
+        test = "true",
+        default = 0
       },
       {
         name = "itemId",
@@ -8053,10 +8066,10 @@ Private.event_prototypes = {
         end
       ]];
 
-      local showOn = trigger.showOn or 'showAlways'
+      local showOn = trigger.showOn
       local showOnActive = showOn == 'showOnActive'
 
-      return ret:format(trigger.weapon or "main",
+      return ret:format(trigger.weapon,
       trigger.use_enchant and trigger.enchant or "",
       showOnActive and trigger.use_stacks and tonumber(trigger.stacks or 0) or "nil",
       showOnActive and trigger.use_remaining and tonumber(trigger.remaining or 0) or "nil",
@@ -8098,7 +8111,7 @@ Private.event_prototypes = {
         conditionType = "number",
         test = "true",
         enable = function(trigger)
-          local showOn = trigger.showOn or 'showAlways'
+          local showOn = trigger.showOn or 'showOnActive'
           return not WeakAuras.IsRetail() and (showOn == "showOnActive")
         end,
         hidden = WeakAuras.IsRetail(),
@@ -8157,8 +8170,7 @@ Private.event_prototypes = {
         type = "number",
         test = "true",
         enable = function(trigger)
-          local showOn = trigger.showOn or 'showAlways'
-          return showOn == "showOnActive"
+          return trigger.showOn == "showOnActive"
         end,
       },
       {
@@ -8519,7 +8531,7 @@ Private.event_prototypes = {
     end,
     statesParameter = "one",
     init = function(trigger)
-      local essence = trigger.essence or 0
+      local essence = trigger.essence
       local ret = [[
         local triggerEssence = %s
         local genericShowOn = %s
@@ -8546,6 +8558,7 @@ Private.event_prototypes = {
         display = L["Essence"],
         type = "select",
         values = "essence_specific_types",
+        default = 1,
         test = "(genericShowOn == \"showOnReady\" and ready) " ..
         "or (genericShowOn == \"showOnCooldown\" and onCooldown) " ..
         "or (genericShowOn == \"showAlways\" and paused ~= nil)",
@@ -8569,7 +8582,7 @@ Private.event_prototypes = {
           return state and state.expirationTime and (state.expirationTime == math.huge) == (needle == 0)
         end,
         enable = function(trigger)
-          local essence = trigger.essence or 0
+          local essence = trigger.essence
           return trigger.use_essence and type(essence) == "number" and essence > 0
         end
       },
@@ -8583,7 +8596,7 @@ Private.event_prototypes = {
           return state and (state.essence == (state.triggerEssence or 0) - 1) == (needle == 1)
         end,
         enable = function(trigger)
-          local essence = trigger.essence or 0
+          local essence = trigger.essence
           return trigger.use_essence and type(essence) == "number" and essence > 0
         end
       },
@@ -8668,9 +8681,8 @@ Private.event_prototypes = {
     force_events = "RUNE_COOLDOWN_FORCE",
     name = L["Death Knight Rune"],
     loadFunc = function(trigger)
-      local rune = trigger.rune or 0
       if (trigger.use_rune) then
-        WeakAuras.WatchRuneCooldown(rune);
+        WeakAuras.WatchRuneCooldown(trigger.rune);
       else
         for i = 1, 6 do
           WeakAuras.WatchRuneCooldown(i);
@@ -8678,7 +8690,7 @@ Private.event_prototypes = {
       end
     end,
     init = function(trigger)
-      local rune = trigger.rune or 0
+      local rune = trigger.rune
       local ret
       if WeakAuras.IsWrathOrCataOrMists() then
         ret = [[
@@ -8759,6 +8771,7 @@ Private.event_prototypes = {
         display = L["Rune"],
         type = "select",
         values = "rune_specific_types",
+        default = 1,
         test = "(genericShowOn == \"showOnReady\" and (startTime == 0)) " ..
         "or (genericShowOn == \"showOnCooldown\" and startTime > 0) " ..
         "or (genericShowOn == \"showAlways\")",
@@ -8846,7 +8859,7 @@ Private.event_prototypes = {
       },
     },
     durationFunc = function(trigger)
-      local rune = trigger.rune or 0
+      local rune = trigger.rune
       if trigger.use_rune then
         local startTime, duration = WeakAuras.GetRuneCooldown(rune)
         return duration, startTime + duration
@@ -8871,14 +8884,14 @@ Private.event_prototypes = {
     end,
     nameFunc = function(trigger)
       if WeakAuras.IsWrathOrCataOrMists() then
-        local rune = trigger.rune or 0
+        local rune = trigger.rune
         local runeNames = { L["Blood"], L["Frost"], L["Unholy"], L["Death"] }
         return runeNames[GetRuneType(rune)];
       end
     end,
     iconFunc = function(trigger)
       if WeakAuras.IsWrathOrCataOrMists() then
-        local rune = trigger.rune or 0
+        local rune = trigger.rune
         local runeIcons = {
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Blood",
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Frost",
@@ -8913,7 +8926,7 @@ Private.event_prototypes = {
     force_events = "UNIT_INVENTORY_CHANGED",
     name = L["Item Equipped"],
     init = function(trigger)
-      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName or "0")
+      local itemName = type(trigger.itemName) == "number" and trigger.itemName or string.format("%q", trigger.itemName)
 
       local ret = [[
         local inverse = %s
@@ -8930,8 +8943,8 @@ Private.event_prototypes = {
       return ret:format(trigger.use_inverse and "true" or "false", itemName, trigger.use_itemSlot and trigger.itemSlot or "nil");
     end,
     GetNameAndIcon = function(trigger)
-      local name = C_Item.GetItemInfo(trigger.itemName or 0)
-      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName or 0)
+      local name = C_Item.GetItemInfo(trigger.itemName)
+      local _, _, _, _, icon = C_Item.GetItemInfoInstant(trigger.itemName)
       return name, icon
     end,
     statesParameter = "one",
@@ -8943,6 +8956,7 @@ Private.event_prototypes = {
         required = true,
         test = "true",
         only_exact = true,
+        default = 0,
         updateThumbnail = true
       },
       {
@@ -9342,7 +9356,7 @@ Private.event_prototypes = {
   ["Threat Situation"] = {
     type = "unit",
     events = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       local result = {}
       if unit and unit ~= "none" then
         AddUnitEventForEvents(result, unit, "UNIT_THREAT_LIST_UPDATE")
@@ -9352,7 +9366,7 @@ Private.event_prototypes = {
       return result
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       local result = {}
       if unit and unit ~= "none" then
         AddUnitChangeInternalEvents(unit, result)
@@ -9360,12 +9374,12 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       if unit and unit ~= "none" then
         AddWatchedUnits(unit)
       end
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEvents(trigger, "target") end,
+    force_events = unitHelperFunctions.UnitChangedForceEvents,
     name = L["Threat Situation"],
     init = function(trigger)
       local ret = [[
@@ -9382,7 +9396,7 @@ Private.event_prototypes = {
           threatpct, rawthreatpct, threatvalue, threattotal = 100, 100, 0, 100
         end
       ]];
-      return ret .. unitHelperFunctions.SpecificUnitCheck(trigger, "target")
+      return ret .. unitHelperFunctions.SpecificUnitCheck(trigger)
     end,
     progressType = "static",
     statesParameter = "unit",
@@ -9539,7 +9553,7 @@ Private.event_prototypes = {
     name = L["Crowd Controlled"],
     statesParameter = "one",
     init = function(trigger)
-      local controlType = trigger.controlType or "STUN"
+      local controlType = trigger.controlType
       local ret = [=[
           local show = false
           local use_controlType = %s
@@ -9574,7 +9588,7 @@ Private.event_prototypes = {
         type(controlType) == "string" and "[[" .. controlType .."]]" or [["STUN"]],
         trigger.use_inverse and "true" or "false",
         trigger.use_interruptSchool and "true" or "false",
-        trigger.interruptSchool or 1
+        trigger.interruptSchool
       )
       return ret
     end,
@@ -9679,7 +9693,7 @@ Private.event_prototypes = {
     type = "unit",
     events = function(trigger)
       local result = {}
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       AddUnitEventForEvents(result, unit, "UNIT_SPELLCAST_START")
       AddUnitEventForEvents(result, unit, "UNIT_SPELLCAST_DELAYED")
       AddUnitEventForEvents(result, unit, "UNIT_SPELLCAST_STOP")
@@ -9699,7 +9713,7 @@ Private.event_prototypes = {
       return result
     end,
     internal_events = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local result = {}
       if unit == "nameplate" and trigger.use_onUpdateUnitTarget then
         tinsert(result, "WA_UNIT_TARGET_NAME_PLATE")
@@ -9713,7 +9727,7 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       if trigger.use_showLatency and unit == "player" then
         WeakAuras.WatchForCastLatency()
       end
@@ -9723,11 +9737,11 @@ Private.event_prototypes = {
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
       AddWatchedUnits(unit, includePets)
     end,
-    force_events = function(trigger) return unitHelperFunctions.UnitChangedForceEventsWithPets(trigger, "player") end,
+    force_events = unitHelperFunctions.UnitChangedForceEventsWithPets,
     progressType = "timed",
     name = L["Cast"],
     init = function(trigger)
-      local unit = trigger.unit or "player"
+      local unit = trigger.unit
       local ret = [=[
         unit = string.lower(unit)
         local destUnit = unit .. '-target'
@@ -9789,7 +9803,7 @@ Private.event_prototypes = {
                         trigger.use_showChargedDuration and "true" or "false"
                       );
 
-      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger, "player")
+      ret = ret .. unitHelperFunctions.SpecificUnitCheck(trigger)
 
       return ret
     end,
@@ -9810,7 +9824,8 @@ Private.event_prototypes = {
         end,
         desc = Private.actual_unit_types_cast_tooltip,
         test = "true",
-        store = true
+        store = true,
+        default = "player"
       },
       {
         name = "spellNames",
@@ -10194,7 +10209,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return unit == "player" and not trigger.use_inverse
         end,
       },
@@ -10256,7 +10271,7 @@ Private.event_prototypes = {
           return 0, latency
         end,
         enable = function(trigger)
-          local unit = trigger.unit or "player"
+          local unit = trigger.unit
           return trigger.use_showLatency and unit == "player"
         end
       },
@@ -11594,7 +11609,7 @@ Private.event_prototypes = {
     },
     name = L["Range Check"],
     init = function(trigger)
-      local unit = trigger.unit or "target"
+      local unit = trigger.unit
       local ret = [=[
           local unit = %q;
           local min, max = WeakAuras.GetRange(unit, true);
@@ -11628,7 +11643,8 @@ Private.event_prototypes = {
         init = "unit",
         values = "unit_types_range_check",
         test = "true",
-        store = true
+        store = true,
+        default = "target"
       },
       {
         hidden = true,

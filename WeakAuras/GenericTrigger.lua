@@ -1747,6 +1747,9 @@ function GenericTrigger.Add(data, region)
 
               local subeventPrefix = trigger.subeventPrefix or ""
               local subeventSuffix = trigger.subeventSuffix or ""
+              if not Private.subevent_actual_prefix_types[subeventPrefix] then
+                subeventSuffix = ""
+              end
               if trigger.event == "Combat Log" then
                 tinsert(trigger_subevents, subeventPrefix .. subeventSuffix)
               end
@@ -5197,6 +5200,9 @@ function GenericTrigger.GetTriggerDescription(data, triggernum, namestable)
     tinsert(namestable, {L["Trigger:"], (prototype.name or L["Undefined"])});
     local subeventPrefix = trigger.subeventPrefix or ""
     local subeventSuffix = trigger.subeventSuffix or ""
+    if not Private.subevent_actual_prefix_types[subeventPrefix] then
+      subeventSuffix = ""
+    end
     if trigger.event == "Combat Log" then
       tinsert(namestable, {L["Combat Log:"], (Private.subevent_prefix_types[subeventPrefix] or L["Undefined"]).." "..(Private.subevent_suffix_types[subeventSuffix] or L["Undefined"])});
     end
@@ -5237,6 +5243,81 @@ do
   elseif class == "ROGUE" then
     function WeakAuras.CalculatedGcdDuration()
       return 1
+    end
+  end
+end
+
+---@param data auraData
+---@param triggernum number
+---@param triggerType triggerTypes
+---@param triggerEvent string
+---@param records actionRecord[]
+GenericTrigger.SetDefaultsForTrigger = function(data, triggernum, triggerType, triggerEvent, records)
+  if not Private.category_event_prototype[triggerType] then return end
+
+  local prototype = Private.event_prototypes[triggerEvent]
+  if not prototype then return end
+
+  local trigger = data.triggers[triggernum].trigger
+
+  for _, arg in ipairs(prototype.args) do
+    if arg.default ~= nil then
+      if arg.values then
+        local values
+        if(type(arg.values) == "function") then
+          local tmp = CopyTable(trigger)
+          tmp.type = triggerType
+          tmp.event = triggerEvent
+          values = arg.values(tmp);
+        else
+          if Private[arg.values] then
+            values = Private[arg.values]
+          else
+            values = WeakAuras[arg.values]
+          end
+        end
+
+        local defaultIsTable = type(arg.default) == "table"
+        local existingIsTable = type(trigger[arg.name]) == "table"
+
+        -- Support "use specific" flag
+        local specificKey = (arg.type == "unit" or arg.type == "currency") and ("use_specific_" .. arg.name)
+        local isSpecific = specificKey and trigger[specificKey]
+
+        if trigger[arg.name] == nil or values[isSpecific and "member" or trigger[arg.name]] == nil
+           or defaultIsTable ~= existingIsTable
+        then
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", arg.name},
+            payload = arg.default
+          })
+
+          if isSpecific then
+            tinsert(records, {
+              actionType = "set",
+              uid = data.uid,
+              path = {"triggers", triggernum, "trigger", specificKey},
+              payload = nil
+            })
+          end
+        end
+      else
+        local defaultIsTable = type(arg.default) == "table"
+        local existingIsTable = type(trigger[arg.name]) == "table"
+
+        if trigger[arg.name] == nil
+          or defaultIsTable ~= existingIsTable
+        then
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", arg.name},
+            payload = arg.default
+          })
+        end
+      end
     end
   end
 end

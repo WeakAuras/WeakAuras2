@@ -3,9 +3,9 @@ local AddonName = ...
 ---@class Private
 local Private = select(2, ...)
 
----@alias nextMatcher fun(base: any, path: string[], index: number)
+---@alias nextMatcher fun(base: table, path: string[], index: number)
 
----@alias TreeMatch fun(base: any, path: string[], nextMatcher: nextMatcher, index: number)
+---@alias TreeMatch fun(base: table, path: string[], nextMatcher: nextMatcher, index: number)
 
 local TreeMatcher
 
@@ -17,7 +17,7 @@ TreeMatcher = {
   literal = function(lit)
     --- @type TreeMatch
     return function(base, path, nextMatcher, index)
-      if base[lit] then
+      if type(base) == "table" and base[lit] then
         tinsert(path, lit)
         nextMatcher(base[lit], path, index)
         tremove(path)
@@ -40,7 +40,7 @@ TreeMatcher = {
   assert = function(assertion)
     --- @type TreeMatch
     return function(base, path, nextMatcher, index)
-      if type(base == "table") then
+      if type(base) == "table" then
         if assertion(base) then
           -- Don't descend
           nextMatcher(base, path, index)
@@ -78,7 +78,7 @@ TreeMatcher = {
   end,
 
   -- core functions
-  ---@type fun(base: any, path: string[], matchers: TreeMatch[], cont: function)
+  ---@type fun(base: table, path: string[], matchers: TreeMatch[], cont: function)
   evaluate = function(base, path, matchers, cont)
     local nextMatcher
     nextMatcher = function(base, path, index)

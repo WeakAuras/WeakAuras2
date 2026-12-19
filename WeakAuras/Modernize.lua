@@ -2499,6 +2499,104 @@ function Private.Modernize(data, oldSnapshot)
     end
   end
 
+  if data.internalVersion < 91 then
+    -- Set Defaults into triggers, that previously didn't have them
+    local toAdjust = {
+      ["Unit Characteristics"] = {
+        unit = "target"
+      },
+      ["Health"] = {
+        unit = "player"
+      },
+      ["Power"] = {
+        unit = "player"
+      },
+      ["Alternate Power"] = {
+        unit = "player"
+      },
+      ["Threat Situation"] = {
+        unit = "target"
+      },
+      ["Cast"] = {
+        unit = "player"
+      },
+      ["Range Check"] = {
+        unit = "target"
+      },
+      ["Cooldown Progress (Spell)"] = {
+        spellName = 0,
+        genericShowOn = "showOnCooldown",
+        track = "auto"
+      },
+      ["Cooldown Ready (Spell)"] = {
+        spellName = 0,
+      },
+      ["Cooldown Progress (Item)"] = {
+        itemName = 0,
+        genericShowOn = "showOnCooldown"
+      },
+      ["Cooldown Progress (Equipment Slot)"] = {
+        genericShowOn = "showOnCooldown"
+      },
+      ["Cooldown Ready (Item)"] = {
+        itemName = 0,
+      },
+      ["Cooldown Ready (Equipment Slot)"] = {
+        itemSlot = 1
+      },
+      ["Charges Changed"] = {
+        spellName = 0
+      },
+      ["Swing Timer"] = {
+        hand = "main"
+      },
+      ["Action Usable"] = {
+        spellName = 0
+      },
+      ["Item Count"] = {
+        itemName = 0
+      },
+      ["Weapon Enchant"] = {
+        showOn = "showOnActive",
+        weapon = "main"
+      },
+      ["Evoker Essence"] = {
+        essence = 1
+      },
+      ["Item Equipped"] = {
+        itemName = 0
+      },
+      ["Crowd Controlled"] = {
+        controlType = "STUN",
+        interruptSchool = 1
+      },
+      ["Death Knight Rune"] = {
+        rune = 1,
+      }
+
+    }
+    for _, triggerData in ipairs(data.triggers) do
+      local trigger = triggerData.trigger
+      if Private.category_event_prototype[trigger.type] then
+        local defaults = toAdjust[trigger.event]
+        if defaults then
+          for property, default in pairs(defaults) do
+            local existingIsTable = type(trigger[property]) == "table"
+            local defaultIsTable = type(default) == "table"
+
+            if trigger[property] == nil or existingIsTable ~= defaultIsTable then
+              if type(default) == "table" then
+                trigger[property] = CopyTable(default)
+              else
+                trigger[property] = default
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
   data.internalVersion = max(data.internalVersion or 0, WeakAuras.InternalVersion())
 end
 

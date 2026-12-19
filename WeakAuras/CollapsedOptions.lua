@@ -17,7 +17,7 @@ function Private.ResetCollapsedData(id, namespace)
   end
 end
 
-function Private.GetCollpasedData(id, namespace)
+function Private.GetCollapsedData(id, namespace)
   if id then
     if namespace and collapsedOptions[id] then
       return collapsedOptions[id][namespace] and CopyTable(collapsedOptions[id][namespace]) or nil
@@ -28,12 +28,15 @@ function Private.GetCollpasedData(id, namespace)
 end
 
 function Private.SetCollapsedData(id, namespace, collapsedData)
+  if collapsedData ~= nil then
+    collapsedData = CopyTable(collapsedData)
+  end
   if id then
     if namespace then
       collapsedOptions[id] = collapsedOptions[id] or {}
-      collapsedOptions[id][namespace] = CopyTable(collapsedData)
+      collapsedOptions[id][namespace] = collapsedData
     else
-      collapsedOptions[id] = CopyTable(collapsedData)
+      collapsedOptions[id] = collapsedData
     end
   end
 end

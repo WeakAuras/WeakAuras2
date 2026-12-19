@@ -48,6 +48,7 @@ Private.TimeMachine = TimeMachine
 ---@field payload any
 ---@field effects? effectType[]
 ---@field suppressAutoEffects? table<effectType, boolean>
+---@field invertRecord? actionRecord? -- Link to the invertRecord, if that invertRecord needs to be filled
 
 ---@class change
 ---@field forward actionRecord[]
@@ -74,6 +75,35 @@ local function resolveKey(data, path)
   return tbl, path[#path]
 end
 
+---@param data table
+---@param path keyPath
+---@return table, number
+local function findFirstNonTable(data, path)
+  if type(path) ~= 'table' then
+    return data, 0
+  end
+  local tbl = data
+  local i = 1
+  while i < #path do
+    if type(tbl[path[i]]) ~= 'table' then
+      return tbl, i
+    end
+    tbl = tbl[path[i]]
+    i = i + 1
+  end
+  return tbl, i
+end
+
+---@param value any
+---@param count number
+---@return any
+local function wrapValue(value, count)
+  if count > 0 then
+    return wrapValue({value}, count - 1)
+  end
+  return value
+end
+
 local function copy(tbl, key)
   if type(tbl[key]) == "table" then
     return CopyTable(tbl[key])
@@ -88,7 +118,7 @@ function TimeMachine:RegisterEffect(tag, func, priority, idempotent, globalIdemp
     error("Effect already registered: " .. tag)
   end
   if globalIdempotent and not idempotent then
-    error("Global Idempotent Effect must be idempotent for effect:", tag)
+    error("Global Idempotent Effect must be idempotent for effect: " .. tag)
   end
   self.effects[tag] = {
     idempotent = idempotent and true or false,
@@ -165,6 +195,19 @@ TimeMachine:RegisterAction("set",
   {"add", "options_cu"}
 )
 
+TimeMachine:RegisterAction("setForceTables",
+  function(data, path, value)
+    local tbl, i = findFirstNonTable(data, path)
+    value = wrapValue(value, #path - i)
+    tbl[path[i]] = value
+  end,
+  function(data, path)
+    local tbl, i = findFirstNonTable(data, path)
+    return 'set', {unpack(path, 1, i)}, copy(tbl, path[i])
+  end,
+  {"add", "options_cu"}
+)
+
 TimeMachine:RegisterAction("setmany",
   function(data, path, values)
     local tbl, key = resolveKey(data, path)
@@ -210,6 +253,33 @@ TimeMachine:RegisterAction("remove",
   function(data, path, payload)
     local tbl, key = resolveKey(data, path)
     return 'insert', path, {index = payload, value = copy(tbl[key], payload or #tbl[key])}
+  end,
+  {"add", "options_cu"}
+)
+
+TimeMachine:RegisterAction("removeForceTables",
+  function(data, path, payload)
+    local tbl, i = findFirstNonTable(data, path)
+    if i ~= #path or type(tbl[path[i]]) ~= "table" then
+      payload = wrapValue({}, #path - i)
+      tbl[path[i]] = payload
+    else
+      local tbl, key = resolveKey(data, path)
+      if payload == nil then
+        table.remove(tbl[key])
+      else
+        table.remove(tbl[key], payload)
+      end
+    end
+  end,
+  function(data, path, payload)
+    local tbl, i = findFirstNonTable(data, path)
+    if i ~= #path or type(tbl[path[i]]) ~= "table" then
+      return 'set', {unpack(path, 1, i)}, copy(tbl, path[i])
+    else
+      local tbl, key = resolveKey(data, path)
+      return 'insert', path, {index = payload, value = copy(tbl[key], payload or #tbl[key])}
+    end
   end,
   {"add", "options_cu"}
 )
@@ -309,10 +379,19 @@ TimeMachine:RegisterAction("collapseSetData",
     Private.SetCollapsedData(payload.id, payload.namespace, payload.value)
   end,
   function(data, path, payload)
-    local newPayload = CopyTable(payload)
-    -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
-    newPayload.id = payload.id
-    return 'collapseResetData', path, newPayload
+    local existingData = Private.GetCollapsedData(payload.id, payload.namespace)
+    if existingData then
+      local newPayload = CopyTable(payload)
+      -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+      newPayload.id = payload.id
+      newPayload.value = existingData
+      return 'collapseSetData', path, newPayload
+    else
+      local newPayload = CopyTable(payload)
+      -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
+      newPayload.id = payload.id
+      return 'collapseResetData', path, newPayload
+    end
   end
 )
 
@@ -324,8 +403,8 @@ TimeMachine:RegisterAction("collapseResetData",
     local newPayload = CopyTable(payload)
     -- CopyTable makes a deep copy, but id can be a magic table value that needs to keep its magic value
     newPayload.id = payload.id
-    newPayload.value = Private.GetCollpasedData(payload.id, payload.namespace)
-    return 'collapseResetData', path, newPayload
+    newPayload.value = Private.GetCollapsedData(payload.id, payload.namespace)
+    return 'collapseSetData', path, newPayload
   end
 )
 
@@ -381,17 +460,20 @@ function TimeMachine:Append(record)
   if not inverter then
     error("No inverter for action: " .. record.actionType)
   end
-  local actionType, path, payload = inverter(record.uid and Private.GetDataByUID(record.uid) or nil, record.path, record.payload)
+
+  -- We don't immediately create the inverseRecord, because if we are appending e.g. A, B
+  -- B's inverse record might depend on what A did.
+  -- So we create the inverse record just before running the action for the first time
+  -- To do that we link up record with its inverse via record.invertRecord
   ---@type actionRecord
   local inverseRecord = {
     uid = record.uid,
-    actionType = actionType,
-    path = path,
-    payload = payload,
+    actionType = "",
     suppressAutoEffects = record.suppressAutoEffects and CopyTable(record.suppressAutoEffects) or nil,
     effects = record.effects and invertEffects(record.effects) or nil,
   }
-  Private.DebugPrint("Backward action", actionType, "for", record.uid, "at", keyPathToString(path), "with", FormatPayload(payload))
+  record.invertRecord = inverseRecord
+
   table.insert(self.next.forward, record)
   table.insert(self.next.backward, 1, inverseRecord)
   if not self.transaction then
@@ -456,6 +538,20 @@ function TimeMachine:Apply(records, delayedEffects, globalDelayedEffects)
     if not action then
       error("No action for actionType: " .. record.actionType)
     end
+
+    if record.invertRecord then
+      -- The invert record needs to be created immediately before applying the record
+      -- and after the previous record has been applied, so that the invert record can be affected
+      -- by the previous record
+      local inverter = action.inverter
+      local actionType, path, payload = inverter(record.uid and Private.GetDataByUID(record.uid) or nil, record.path, record.payload)
+      record.invertRecord.actionType = actionType
+      record.invertRecord.path = path
+      record.invertRecord.payload = payload
+      record.invertRecord = nil
+      Private.DebugPrint("  Backward action", actionType, "for", record.uid, "at", keyPathToString(path), "with", FormatPayload(payload))
+    end
+
     local data = record.uid and Private.GetDataByUID(record.uid) or nil
     action.actor(data, record.path, record.payload)
     if action.autoEffects or record.effects then
@@ -485,7 +581,7 @@ function TimeMachine:Apply(records, delayedEffects, globalDelayedEffects)
             globalDelayedEffects[effectType] = true
           else
             if not record.uid then
-              error("Delayed effect without aura", effectType)
+              error("Delayed effect without aura: " .. effectType)
             end
             delayedEffects[record.uid] = delayedEffects[record.uid] or {}
             delayedEffects[record.uid][effectType] = true
