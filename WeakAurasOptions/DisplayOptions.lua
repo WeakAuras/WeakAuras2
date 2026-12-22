@@ -82,6 +82,7 @@ local function AddOptionsForSupportedSubRegion(regionOption, data, supported)
     end,
     func = function()
       local subRegionType = OptionsPrivate.Private.subRegionTypes[OptionsPrivate.clipboard.data.type]
+      --- @type actionRecord[]
       local records = {}
       for child in OptionsPrivate.Private.TraverseLeafsOrAura(data) do
         if subRegionType.supports(child.regionType) then
@@ -98,7 +99,17 @@ local function AddOptionsForSupportedSubRegion(regionOption, data, supported)
             subRegionData.anchor_point = defaults.anchor_point
           end
           local index = child.subRegions and #child.subRegions + 1 or 1
-          OptionsPrivate.SetCollapsed("collapse", "region", "sub." .. index .. "." .. subRegionData.type, false)
+
+          tinsert(records, {
+            actionType = "collapseSet",
+            payload = {
+              id = nil,
+              namespace = "region",
+              path = "sub." .. index .. "." .. subRegionData.type,
+              value = false
+            }
+          })
+
           if child.subRegions then
             tinsert(records, {
               uid = child.uid,

@@ -953,24 +953,13 @@ function OptionsPrivate.GetAnimationOptions(data)
     }
   }
 
-  local function extraSetFunction()
-    OptionsPrivate.Private.Animate("display", data.uid, "main", data.animation.main,
-                                   OptionsPrivate.Private.EnsureRegion(id), false, nil, true)
-    if(OptionsPrivate.Private.clones[id]) then
-      for cloneId, cloneRegion in pairs(OptionsPrivate.Private.clones[id]) do
-        OptionsPrivate.Private.Animate("display", data.uid, "main", data.animation.main,
-                                       cloneRegion, false, nil, true, cloneId)
-      end
-    end
-  end
-
   -- Text Editors for "start"
   local function hideStartAlphaFunc()
     return data.animation.start.type ~= "custom"
            or data.animation.start.alphaType ~= "custom"
            or not data.animation.start.use_alpha
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "start_alphaFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "start_alphaFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#alpha-opacity",
                           35.3, hideStartAlphaFunc, {"animation", "start", "alphaFunc"}, false);
 
@@ -979,7 +968,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.start.translateType ~= "custom"
            or not data.animation.start.use_translate
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "start_translateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "start_translateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#translate-position",
                           39.3, hideStartTranslate, {"animation", "start", "translateFunc"}, false);
 
@@ -988,7 +977,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.start.scaleType ~= "custom"
            or not (data.animation.start.use_scale and OptionsPrivate.Private.EnsureRegion(id).Scale)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "start_scaleFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "start_scaleFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#scale-size",
                           43.3, hideStartScale, {"animation", "start", "scaleFunc"}, false);
 
@@ -997,7 +986,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.start.rotateType ~= "custom"
            or not (data.animation.start.use_rotate and OptionsPrivate.Private.EnsureRegion(id).SetAnimRotation)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "start_rotateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "start_rotateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#rotate",
                           47.3, hideStartRotateFunc, {"animation", "start", "rotateFunc"}, false);
 
@@ -1006,7 +995,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.start.colorType ~= "custom"
            or not (data.animation.start.use_color and OptionsPrivate.Private.EnsureRegion(id).Color)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "start_colorFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "start_colorFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#color",
                           48.7, hideStartColorFunc, {"animation", "start", "colorFunc"}, false);
 
@@ -1016,46 +1005,46 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.main.alphaType ~= "custom"
            or not data.animation.main.use_alpha
   end
-  local mainCodeOptions = { extraSetFunction = extraSetFunction }
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "main_alphaFunc",
+
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "main_alphaFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#alpha-opacity",
-                          55.3, hideMainAlphaFunc, {"animation", "main", "alphaFunc"}, false, mainCodeOptions);
+                          55.3, hideMainAlphaFunc, {"animation", "main", "alphaFunc"}, false)
 
   local function hideMainTranslate()
     return data.animation.main.type ~= "custom"
            or data.animation.main.translateType ~= "custom"
            or not data.animation.main.use_translate
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "main_translateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "main_translateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#translate-position",
-                          59.3, hideMainTranslate, {"animation", "main", "translateFunc"}, false, mainCodeOptions);
+                          59.3, hideMainTranslate, {"animation", "main", "translateFunc"}, false)
 
   local function hideMainScale()
     return data.animation.main.type ~= "custom"
            or data.animation.main.scaleType ~= "custom"
            or not (data.animation.main.use_scale and OptionsPrivate.Private.EnsureRegion(id).Scale)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "main_scaleFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "main_scaleFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#scale-sizes",
-                          63.3, hideMainScale, {"animation", "main", "scaleFunc"}, false, mainCodeOptions);
+                          63.3, hideMainScale, {"animation", "main", "scaleFunc"}, false)
 
   local function hideMainRotateFunc()
     return data.animation.main.type ~= "custom"
            or data.animation.main.rotateType ~= "custom"
            or not (data.animation.main.use_rotate and OptionsPrivate.Private.EnsureRegion(id).SetAnimRotation)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "main_rotateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "main_rotateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#rotate",
-                          67.3, hideMainRotateFunc, {"animation", "main", "rotateFunc"}, false, mainCodeOptions);
+                          67.3, hideMainRotateFunc, {"animation", "main", "rotateFunc"}, false)
 
   local function hideMainColorFunc()
     return data.animation.main.type ~= "custom"
            or data.animation.main.colorType ~= "custom"
            or not (data.animation.main.use_color and OptionsPrivate.Private.EnsureRegion(id).Color)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "main_colorFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "main_colorFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#color",
-                          68.7, hideMainColorFunc, {"animation", "main", "colorFunc"}, false, mainCodeOptions);
+                          68.7, hideMainColorFunc, {"animation", "main", "colorFunc"}, false)
 
   -- Text Editors for "finish"
   local function hideFinishAlphaFunc()
@@ -1063,7 +1052,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.finish.alphaType ~= "custom"
            or not data.animation.finish.use_alpha
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "finish_alphaFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "finish_alphaFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#alpha-opacity",
                           75.3, hideFinishAlphaFunc, {"animation", "finish", "alphaFunc"}, false);
 
@@ -1072,7 +1061,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.finish.translateType ~= "custom"
            or not data.animation.finish.use_translate
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "finish_translateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "finish_translateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#translate-position",
                           79.3, hideFinishTranslate, {"animation", "finish", "translateFunc"}, false);
 
@@ -1081,7 +1070,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.finish.scaleType ~= "custom"
            or not (data.animation.finish.use_scale and OptionsPrivate.Private.EnsureRegion(id).Scale)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "finish_scaleFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "finish_scaleFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#scale-size",
                           83.3, hideFinishScale, {"animation", "finish", "scaleFunc"}, false);
 
@@ -1090,7 +1079,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.finish.rotateType ~= "custom"
            or not (data.animation.finish.use_rotate and OptionsPrivate.Private.EnsureRegion(id).SetAnimRotation)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "finish_rotateFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "finish_rotateFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#rotate",
                           87.3, hideFinishRotateFunc, {"animation", "finish", "rotateFunc"}, false);
 
@@ -1099,7 +1088,7 @@ function OptionsPrivate.GetAnimationOptions(data)
            or data.animation.finish.colorType ~= "custom"
            or not (data.animation.finish.use_color and OptionsPrivate.Private.EnsureRegion(id).Color)
   end
-  OptionsPrivate.commonOptions.AddCodeOption(animation.args, data, L["Custom Function"], "finish_colorFunc",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(animation.args, data, L["Custom Function"], "finish_colorFunc",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#color",
                           88.7, hideFinishColorFunc, {"animation", "finish", "colorFunc"}, false);
 

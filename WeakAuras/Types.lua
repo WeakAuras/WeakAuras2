@@ -3628,7 +3628,7 @@ if WeakAuras.IsClassicOrTBCOrWrath() then
 end
 
 ---@type table<number, string>
-if WeakAuras.IsRetail() then
+if WeakAuras.IsMistsOrRetail() then
   Private.pet_spec_types = {
     [1] = select(2, GetSpecializationInfoByID(74)), -- Ferocity
     [2] = select(2, GetSpecializationInfoByID(81)), -- Tenacity

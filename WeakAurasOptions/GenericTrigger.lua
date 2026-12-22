@@ -6,22 +6,16 @@ local OptionsPrivate = select(2, ...)
 
 local L = WeakAuras.L;
 
+---@param data auraData
+---@param triggernum number
 local function GetCustomTriggerOptions(data, triggernum)
   local trigger = data.triggers[triggernum].trigger
   local function appendToTriggerPath(...)
-    local ret = {...};
-    tinsert(ret, 1, "trigger");
-    tinsert(ret, 1, triggernum);
-    tinsert(ret, 1, "triggers");
-    return ret;
+    return {"triggers", triggernum, "trigger", ...}
   end
 
   local function appendToUntriggerPath(...)
-    local ret = {...};
-    tinsert(ret, 1, "untrigger");
-    tinsert(ret, 1, triggernum);
-    tinsert(ret, 1, "triggers");
-    return ret;
+    return {"triggers", triggernum, "untrigger", ...}
   end
 
   local customOptions =
@@ -37,10 +31,12 @@ local function GetCustomTriggerOptions(data, triggernum)
         return trigger.custom_type
       end,
       set = function(info, v)
-        trigger.custom_type = v;
-        WeakAuras.Add(data);
-        WeakAuras.UpdateThumbnail(data);
-        WeakAuras.ClearAndUpdateOptions(data.id);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("custom_type"),
+          payload = v,
+        })
       end
     },
     check = {
@@ -50,59 +46,17 @@ local function GetCustomTriggerOptions(data, triggernum)
       order = 8,
       values = OptionsPrivate.Private.check_types,
       hidden = function() return not (trigger.type == "custom"
-        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate")
-        and trigger.check ~= "update")
+        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate"))
       end,
       get = function() return trigger.check end,
       set = function(info, v)
-        trigger.check = v;
-        WeakAuras.Add(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("check"),
+          payload = v
+        })
       end
-    },
-    check2 = {
-      type = "select",
-      name = L["Check On..."],
-      order = 9,
-      width = WeakAuras.doubleWidth,
-      values = OptionsPrivate.Private.check_types,
-      hidden = function() return not (trigger.type == "custom"
-        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate")
-        and trigger.check == "update")
-      end,
-      get = function() return trigger.check end,
-      set = function(info, v)
-        trigger.check = v;
-        WeakAuras.Add(data);
-      end
-    },
-    onUpdateThrottle = {
-      type = "range",
-      control = "WeakAurasSpinBox",
-      softMin = 0,
-      softMax = 5,
-      bigStep = 0.1,
-      min = 0,
-      width = WeakAuras.doubleWidth,
-      name = L["Custom trigger Update Throttle"],
-      order = 9.01,
-      get = function() return trigger.onUpdateThrottle or 0 end,
-      set = function(info, v)
-        v = tonumber(v) or 0
-        if v < 0 then
-          v = 0
-        end
-        trigger.onUpdateThrottle = v
-        WeakAuras.Add(data)
-      end,
-      hidden = function() return not (
-        trigger.type == "custom"
-        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate")
-        and (
-          (trigger.check == "update")
-          or (trigger.check == "event" and type(trigger.events) == "string" and trigger.events:find("FRAME_UPDATE", 1, true))
-        )
-      )
-      end,
     },
     events = {
       type = "input",
@@ -111,31 +65,26 @@ local function GetCustomTriggerOptions(data, triggernum)
       LAAC = { disableFunctions = true, disableSystems = true },
       width = WeakAuras.doubleWidth,
       name = L["Event(s)"],
-      desc = L["Custom trigger status tooltip"],
+      desc = function()
+        if trigger.custom_type == "event" then
+          return L["Custom trigger event tooltip"]
+        else
+          return L["Custom trigger status tooltip"]
+        end
+      end,
       order = 8.1,
-      hidden = function() return not (trigger.type == "custom"
-        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate")
-        and trigger.check ~= "update") end,
+      hidden = function()
+        return not (trigger.type == "custom" and
+                      (trigger.custom_type == "event" or (trigger.custom_type ~= nil and trigger.check ~= "update")))
+      end,
       get = function() return trigger.events end,
       set = function(info, v)
-        trigger.events = v;
-        WeakAuras.Add(data);
-      end
-    },
-    events2 = {
-      type = "input",
-      multiline = true,
-      control = "WeakAuras-MultiLineEditBoxWithEnter",
-      LAAC = { disableFunctions = true, disableSystems = true },
-      name = L["Event(s)"],
-      desc = L["Custom trigger event tooltip"],
-      width = WeakAuras.doubleWidth,
-      order = 9.1,
-      hidden = function() return not (trigger.type == "custom" and trigger.custom_type == "event") end,
-      get = function() return trigger.events end,
-      set = function(info, v)
-        trigger.events = v;
-        WeakAuras.Add(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("events"),
+          payload = v
+        })
       end
     },
     event_customError = {
@@ -227,18 +176,58 @@ local function GetCustomTriggerOptions(data, triggernum)
         return true
       end
     },
+    onUpdateThrottle = {
+      type = "range",
+      control = "WeakAurasSpinBox",
+      softMin = 0,
+      softMax = 5,
+      bigStep = 0.1,
+      min = 0,
+      width = WeakAuras.doubleWidth,
+      name = L["Custom trigger Update Throttle"],
+      order = 9.3,
+      get = function() return trigger.onUpdateThrottle or 0 end,
+      set = function(info, v)
+        v = tonumber(v) or 0
+        if v < 0 then
+          v = 0
+        end
+
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "onUpdateThrottle"},
+          payload = v
+        })
+      end,
+      hidden = function() return not (
+        trigger.type == "custom"
+        and (trigger.custom_type == "status" or trigger.custom_type == "stateupdate")
+        and (
+          (trigger.check == "update")
+          or (trigger.check == "event" and type(trigger.events) == "string" and trigger.events:find("FRAME_UPDATE", 1, true))
+        )
+      )
+      end,
+    },
     -- texteditor below
     custom_hide = {
       type = "select",
       width = WeakAuras.normalWidth,
       name = L["Hide"],
       order = 12,
-      hidden = function() return not (trigger.type == "custom" and trigger.custom_type == "event" and trigger.custom_hide ~= "custom") end,
+      hidden = function()
+        return not (trigger.type == "custom" and trigger.custom_type == "event" and trigger.custom_hide ~= "custom")
+        end,
       values = OptionsPrivate.Private.eventend_types,
-      get = function() trigger.custom_hide = trigger.custom_hide or "timed"; return trigger.custom_hide end,
+      get = function() return trigger.custom_hide or "timed" end,
       set = function(info, v)
-        trigger.custom_hide = v;
-        WeakAuras.Add(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("custom_hide"),
+          payload = v
+        })
       end
     },
     custom_hide2 = {
@@ -246,12 +235,18 @@ local function GetCustomTriggerOptions(data, triggernum)
       name = L["Hide"],
       order = 12,
       width = WeakAuras.doubleWidth,
-      hidden = function() return not (trigger.type == "custom" and trigger.custom_type == "event" and trigger.custom_hide == "custom") end,
+      hidden = function()
+        return not (trigger.type == "custom" and trigger.custom_type == "event" and trigger.custom_hide == "custom")
+        end,
       values = OptionsPrivate.Private.eventend_types,
       get = function() return trigger.custom_hide end,
       set = function(info, v)
-        trigger.custom_hide = v;
-        WeakAuras.Add(data);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("custom_hide"),
+          payload = v
+        })
       end
     },
     dynamicDuration = {
@@ -264,9 +259,12 @@ local function GetCustomTriggerOptions(data, triggernum)
         return trigger.dynamicDuration
       end,
       set = function(info, v)
-        trigger.dynamicDuration = v;
-        WeakAuras.Add(data);
-        WeakAuras.ClearAndUpdateOptions(data.id);
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("dynamicDuration"),
+          payload = v
+        })
       end
     },
     duration = {
@@ -279,9 +277,12 @@ local function GetCustomTriggerOptions(data, triggernum)
         return trigger.duration
       end,
       set = function(info, v)
-        trigger.duration = v
-        WeakAuras.Add(data)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = appendToTriggerPath("duration"),
+          payload = v
+        })
       end
     },
     addOverlayFunction = {
@@ -307,30 +308,25 @@ local function GetCustomTriggerOptions(data, triggernum)
       func = function()
         for i = 1, 7 do
           if (trigger["customOverlay" .. i] == nil) then
-            trigger["customOverlay" .. i] = "";
+            OptionsPrivate.Private.TimeMachine:Append({
+              uid = data.uid,
+              actionType = "set",
+              path = {"triggers", triggernum, "trigger", "customOverlay" .. i},
+              payload = ""
+            })
             break;
           end
         end
-        WeakAuras.Add(data);
-        WeakAuras.ClearAndUpdateOptions(data.id)
       end
     }
   };
 
-  local function extraSetFunction()
-    WeakAuras.UpdateThumbnail(data);
-  end
-
-  local function extraSetFunctionReload()
-    extraSetFunction();
-    WeakAuras.ClearAndUpdateOptions(data.id);
-  end
 
   local function hideCustomTrigger()
     return not (trigger.type == "custom")
   end
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Custom Trigger"], "custom_trigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-trigger",
-                          10, hideCustomTrigger, appendToTriggerPath("custom"), false, {multipath = false, extraSetFunction = extraSetFunction, reloadOptions = true});
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Trigger"], "custom_trigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-trigger",
+                          10, hideCustomTrigger, appendToTriggerPath("custom"), false, {multipath = false});
 
   local function hideCustomVariables()
     return not (trigger.type == "custom" and trigger.custom_type == "stateupdate");
@@ -389,24 +385,24 @@ local function GetCustomTriggerOptions(data, triggernum)
     end
   end
 
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Custom Variables"], "custom_variables", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-variables",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Variables"], "custom_variables", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-variables",
                           11, hideCustomVariables, appendToTriggerPath("customVariables"), false,
-                          {multipath = false, extraSetFunction = extraSetFunctionReload, reloadOptions = true, validator = validateCustomVariables });
+                          {multipath = false, validator = validateCustomVariables });
 
   local function hideCustomUntrigger()
     return not (trigger.type == "custom"
       and (trigger.custom_type == "status" or (trigger.custom_type == "event" and trigger.custom_hide == "custom")))
   end
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Custom Untrigger"], "custom_untrigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-untrigger",
-                          14, hideCustomUntrigger, appendToUntriggerPath("custom"), false, {multipath = false, extraSetFunction = extraSetFunction});
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Untrigger"], "custom_untrigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-untrigger",
+                          14, hideCustomUntrigger, appendToUntriggerPath("custom"), false, {multipath = false});
 
   local function hideCustomDuration()
     return not (trigger.type == "custom"
       and (trigger.custom_type == "status"
-           or (trigger.custom_type == "event" and (trigger.custom_hide ~= "timed" or trigger.dynamicDuration))))
+           or (trigger.custom_type == "event" and (trigger.custom_hide == "custom" or trigger.dynamicDuration))))
   end
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Duration Info"], "custom_duration", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#duration-info",
-                          16, hideCustomDuration, appendToTriggerPath("customDuration"), false, { multipath = false, extraSetFunction = extraSetFunctionReload });
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Duration Info"], "custom_duration", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#duration-info",
+                          16, hideCustomDuration, appendToTriggerPath("customDuration"), false, { multipath = false});
 
   local function hideIfTriggerStateUpdate()
     return not (trigger.type == "custom" and trigger.custom_type ~= "stateupdate")
@@ -421,11 +417,40 @@ local function GetCustomTriggerOptions(data, triggernum)
     end
 
     local function removeOverlay()
-      for j = i, 7 do
-        trigger["customOverlay" .. j] = trigger["customOverlay" .. (j +1)];
+      -- We need to handle multi selection in here
+      local data =  OptionsPrivate.GetPickedDisplay()
+      if data.controlledChildren then
+        OptionsPrivate.Private.TimeMachine:StartTransaction()
+        for child in OptionsPrivate.Private.TraverseLeafs(data) do
+          if child.triggers[triggernum] then
+            local trigger = child.triggers[triggernum].trigger
+            for j = i, 7 do
+              if trigger["customOverlay" .. (j)] ~= trigger["customOverlay" .. (j + 1)] then
+                OptionsPrivate.Private.TimeMachine:Append({
+                      uid = child.uid,
+                      actionType = "set",
+                      path = {"triggers", triggernum, "trigger", "customOverlay" .. j},
+                      payload = trigger["customOverlay" .. (j + 1)]
+                    })
+                end
+            end
+          end
+        end
+        OptionsPrivate.Private.TimeMachine:Commit()
+      else
+        OptionsPrivate.Private.TimeMachine:StartTransaction()
+        for j = i, 7 do
+          if trigger["customOverlay" .. (j)] ~= trigger["customOverlay" .. (j + 1)] then
+            OptionsPrivate.Private.TimeMachine:Append({
+                  uid = data.uid,
+                  actionType = "set",
+                  path = {"triggers", triggernum, "trigger", "customOverlay" .. j},
+                  payload = trigger["customOverlay" .. (j + 1)]
+                })
+            end
+        end
+        OptionsPrivate.Private.TimeMachine:Commit()
       end
-      WeakAuras.Add(data);
-      WeakAuras.ClearAndUpdateOptions(data.id)
       WeakAuras.FillOptions()
     end
 
@@ -436,26 +461,28 @@ local function GetCustomTriggerOptions(data, triggernum)
       }
     }
 
-    OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, string.format(L["Overlay %s Info"], i), "custom_overlay" .. i, "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#overlay-info",
-                            17 + i / 10, hideOverlay, appendToTriggerPath("customOverlay" .. i), false, { multipath = false, extraSetFunction = extraSetFunctionReload, extraFunctions = extraFunctions});
+    OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, string.format(L["Overlay %s Info"], i), "custom_overlay" .. i,
+                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#overlay-info",
+                          17 + i / 10, hideOverlay, appendToTriggerPath("customOverlay" .. i), false,
+                          { multipath = false, extraFunctions = extraFunctions});
   end
 
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Name Info"], "custom_name",
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Name Info"], "custom_name",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#name-info",
                           18, hideIfTriggerStateUpdate, appendToTriggerPath("customName"), false,
-                          { multipath = false, extraSetFunction = extraSetFunctionReload});
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Icon Info"], "custom_icon",
+                          { multipath = false});
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Icon Info"], "custom_icon",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#icon-info",
                           20, hideIfTriggerStateUpdate, appendToTriggerPath("customIcon"), false,
-                          { multipath = false, extraSetFunction = extraSetFunction});
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Texture Info"], "custom_texture",
+                          { multipath = false});
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Texture Info"], "custom_texture",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#texture-info",
                           22, hideIfTriggerStateUpdate, appendToTriggerPath("customTexture"), false,
-                          { multipath = false, extraSetFunction = extraSetFunction});
-  OptionsPrivate.commonOptions.AddCodeOption(customOptions, data, L["Stack Info"], "custom_stacks",
+                          { multipath = false});
+  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Stack Info"], "custom_stacks",
                           "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#stack-info",
                           23, hideIfTriggerStateUpdate, appendToTriggerPath("customStacks"), false,
-                          { multipath = false, extraSetFunction = extraSetFunctionReload});
+                          { multipath = false});
 
   return customOptions;
 end
@@ -484,9 +511,17 @@ local function GetGenericTriggerOptions(data, triggernum)
         return trigger.event
       end,
       set = function(info, v)
-        trigger.event = v
-        WeakAuras.Add(data)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+        --- @type actionRecord[]
+        local records = {}
+        tinsert(records, {
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "event"},
+          payload = v
+        })
+
+        OptionsPrivate.Private.SetDefaultsForTrigger(data, triggernum, trigger.type, v, records)
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
       end,
     }
   end
@@ -506,11 +541,24 @@ local function GetGenericTriggerOptions(data, triggernum)
       sorting = OptionsPrivate.Private.SortOrderForValues(OptionsPrivate.Private.subevent_prefix_types),
       hidden = function() return not (trigger.type == combatLogCategory and trigger.event == "Combat Log"); end,
       get = function(info)
-        return trigger.subeventPrefix
+        return trigger.subeventPrefix or ""
       end,
       set = function(info, v)
-        trigger.subeventPrefix = v
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "subeventPrefix"},
+          payload = v
+        })
+
+        if not OptionsPrivate.Private.subevent_actual_prefix_types[v] then
+          OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "subeventSuffix"},
+          payload = ""
+        })
+        end
       end
     },
     subeventSuffix = {
@@ -520,13 +568,17 @@ local function GetGenericTriggerOptions(data, triggernum)
       order = 9,
       values = OptionsPrivate.Private.subevent_suffix_types,
       sorting = OptionsPrivate.Private.SortOrderForValues(OptionsPrivate.Private.subevent_suffix_types),
-      hidden = function() return not (trigger.type == combatLogCategory and trigger.event == "Combat Log" and OptionsPrivate.Private.subevent_actual_prefix_types[trigger.subeventPrefix]); end,
+      hidden = function() return not (trigger.type == combatLogCategory and trigger.event == "Combat Log" and OptionsPrivate.Private.subevent_actual_prefix_types[trigger.subeventPrefix or ""]); end,
       get = function(info)
         return trigger.subeventSuffix
       end,
       set = function(info, v)
-        trigger.subeventSuffix = v
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "subeventSuffix"},
+          payload = v
+        })
       end
     },
     spacer_suffix = {

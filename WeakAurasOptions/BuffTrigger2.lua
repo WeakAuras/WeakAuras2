@@ -227,9 +227,12 @@ local function CreateNameOptions(aura_options, data, triggernum, size, isExactSp
         elseif input and input ~= "" then
           local _, bestSuggestion = getAuraMatchesList(input)
           if bestSuggestion then
-            trigger[optionKey][i] = bestSuggestion
-            WeakAuras.Add(data)
-            WeakAuras.ClearAndUpdateOptions(data.id)
+            OptionsPrivate.Private.TimeMachine:Append({
+                actionType = "set",
+                uid = data.uid,
+                path = { "triggers", triggernum, "trigger", optionKey, i },
+                payload = bestSuggestion
+              })
           end
         end
       end
@@ -255,25 +258,48 @@ local function CreateNameOptions(aura_options, data, triggernum, size, isExactSp
         end
       end,
       set = function(info, v)
-        trigger[optionKey] = trigger[optionKey] or {}
+        --- @type actionRecord[]
+        local records = {}
         if v == "" then
-          shiftTable(trigger[optionKey], i)
+          tinsert(records, {
+            actionType = "remove",
+            uid = data.uid,
+            path = { "triggers", triggernum, "trigger", optionKey },
+            payload = i,
+            effects = {"updateThumbnail"}
+          })
         else
           if isExactSpellId then
-            trigger[optionKey][i] = v
+            tinsert(records, {
+              actionType = "set",
+              uid = data.uid,
+              path = { "triggers", triggernum, "trigger", optionKey, i },
+              payload = v,
+              effects = {"updateThumbnail"}
+            })
           else
             local _, spellId = WeakAuras.spellCache.CorrectAuraName(v)
             if spellId then
-              trigger[optionKey][i] = tostring(spellId)
+              tinsert(records, {
+                actionType = "set",
+                uid = data.uid,
+                path = { "triggers", triggernum, "trigger", optionKey, i },
+                payload = tostring(spellId),
+                effects = {"updateThumbnail"}
+              })
             else
-              trigger[optionKey][i] = spellCache.BestKeyMatch(v)
+              tinsert(records, {
+                actionType = "set",
+                uid = data.uid,
+                path = { "triggers", triggernum, "trigger", optionKey, i },
+                payload = spellCache.BestKeyMatch(v),
+                effects = {"updateThumbnail"}
+              })
             end
           end
         end
 
-        WeakAuras.Add(data)
-        WeakAuras.UpdateThumbnail(data)
-        WeakAuras.ClearAndUpdateOptions(data.id)
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
       end,
       validate = isExactSpellId and WeakAuras.ValidateNumeric or nil,
       control = "WeakAurasInputFocus",
@@ -320,6 +346,7 @@ local function GetBuffTriggerOptions(data, triggernum)
         return OptionsPrivate.Private.unit_types_bufftrigger_2
       end,
       desc = L["• |cff00ff00Player|r, |cff00ff00Target|r, |cff00ff00Focus|r, and |cff00ff00Pet|r correspond directly to those individual unitIDs.\n• |cff00ff00Specific Unit|r lets you provide a specific valid unitID to watch.\n|cffff0000Note|r: The game will not fire events for all valid unitIDs, making some untrackable by this trigger.\n• |cffffff00Party|r, |cffffff00Raid|r, |cffffff00Boss|r, |cffffff00Arena|r, and |cffffff00Nameplate|r can match multiple corresponding unitIDs.\n• |cffffff00Smart Group|r adjusts to your current group type, matching just the \"player\" when solo, \"party\" units (including \"player\") in a party or \"raid\" units in a raid.\n• |cffffff00Multi-target|r attempts to use the Combat Log events, rather than unitID, to track affected units.\n|cffff0000Note|r: Without a direct relationship to actual unitIDs, results may vary.\n\n|cffffff00*|r Yellow Unit settings can match multiple units and will default to being active even while no affected units are found without a Unit Count or Match Count setting."],
+      get = function() return trigger.unit or "player" end
     },
     multiWarning = {
       type = "description",
@@ -379,6 +406,7 @@ local function GetBuffTriggerOptions(data, triggernum)
       name = L["Aura Type"],
       order = 11.1,
       values = OptionsPrivate.Private.debuff_types,
+      get = function() return trigger.debuffType or "HELPFUL" end
     },
     spell_filters_header = {
       type = "header",
@@ -633,14 +661,22 @@ local function GetBuffTriggerOptions(data, triggernum)
         else return "true" end
       end,
       set = function(info, v)
+        local payload
         if v then
-          trigger.use_stealable = true
+          payload = true
         else
-          local value = trigger.use_stealable
-          if value == false then trigger.use_stealable = nil
-          else trigger.use_stealable = false end
+          if trigger.use_stealable == false then
+            payload = nil
+          else
+            payload = false
+          end
         end
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = { "triggers", triggernum, "trigger", "use_stealable" },
+          payload = payload
+        })
       end
     },
     use_isBossDebuff = {
@@ -661,14 +697,22 @@ local function GetBuffTriggerOptions(data, triggernum)
         else return "true" end
       end,
       set = function(info, v)
+        local payload
         if v then
-          trigger.use_isBossDebuff = true
+          payload = true
         else
-          local value = trigger.use_isBossDebuff
-          if value == false then trigger.use_isBossDebuff = nil
-          else trigger.use_isBossDebuff = false end
+          if trigger.use_isBossDebuff == false then
+            payload = nil
+          else
+            payload = false
+          end
         end
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = { "triggers", triggernum, "trigger", "use_isBossDebuff" },
+          payload = payload
+        })
       end
     },
     use_castByPlayer = {
@@ -690,14 +734,22 @@ local function GetBuffTriggerOptions(data, triggernum)
         else return "true" end
       end,
       set = function(info, v)
+        local payload
         if v then
-          trigger.use_castByPlayer = true
+          payload = true
         else
-          local value = trigger.use_castByPlayer
-          if value == false then trigger.use_castByPlayer = nil
-          else trigger.use_castByPlayer = false end
+          if trigger.use_castByPlayer == false then
+            payload = nil
+          else
+            payload = false
+          end
         end
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = { "triggers", triggernum, "trigger", "use_castByPlayer" },
+          payload = payload
+        })
       end
     },
     ownOnly = {
@@ -722,14 +774,22 @@ local function GetBuffTriggerOptions(data, triggernum)
         else return "true" end
       end,
       set = function(info, v)
+        local payload
         if v then
-          trigger.ownOnly = true
+           payload = true
         else
-          local value = trigger.ownOnly
-          if value == false then trigger.ownOnly = nil
-          else trigger.ownOnly = false end
+          if trigger.ownOnly == false then
+            payload = nil
+          else
+            payload = false
+          end
         end
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = { "triggers", triggernum, "trigger", "ownOnly" },
+          payload = payload
+        })
       end,
       order = 64.3,
       hidden = function() return not trigger.type == "aura2" end
@@ -1196,7 +1256,7 @@ local function GetBuffTriggerOptions(data, triggernum)
         if (trigger.unit == "multi") then
           return L["Compare against the number of units affected."]
         else
-          local groupType = OptionsPrivate.Private.unit_types_bufftrigger_2[trigger.unit or "group"] or "|cFFFF0000Error|r"
+          local groupType = OptionsPrivate.Private.unit_types_bufftrigger_2[trigger.unit or "player"] or "|cFFFF0000Error|r"
           return L["Group aura count description"]:format(groupType, groupType, groupType, groupType, groupType, groupType, groupType)
         end
       end,
@@ -1213,7 +1273,7 @@ local function GetBuffTriggerOptions(data, triggernum)
         if (trigger.unit == "multi") then
           return L["Compare against the number of units affected."]
         else
-          local groupType = OptionsPrivate.Private.unit_types_bufftrigger_2[trigger.unit or "group"] or "|cFFFF0000Error|r"
+          local groupType = OptionsPrivate.Private.unit_types_bufftrigger_2[trigger.unit or "player"] or "|cFFFF0000Error|r"
           return L["Group aura count description"]:format(groupType, groupType, groupType, groupType, groupType, groupType, groupType)
         end
       end,
@@ -1329,8 +1389,12 @@ local function GetBuffTriggerOptions(data, triggernum)
       hidden = function() return not (trigger.type == "aura2" and not IsSingleMissing(trigger)) end,
       width = WeakAuras.doubleWidth,
       set = function(info, v)
-        trigger.showClones = v
-        WeakAuras.Add(data)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "set",
+          uid = data.uid,
+          path = { "triggers", triggernum, "trigger", "showClones" },
+          payload = v
+        })
       end
     },
     combinePerUnit = {
@@ -1418,7 +1482,7 @@ local function GetBuffTriggerOptions(data, triggernum)
       width = WeakAuras.doubleWidth,
       order = 73,
       hidden = function()
-        return not (trigger.type == "aura2" and trigger.unit ~= "player" and not IsGroupTrigger(trigger))
+        return not (trigger.type == "aura2" and (trigger.unit or "player") ~= "player" and not IsGroupTrigger(trigger))
       end,
     },
   }

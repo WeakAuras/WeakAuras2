@@ -382,7 +382,8 @@ local function createAbilityTrigger(triggers, position, item, genericShowOn)
       spellName = item.spell,
       use_genericShowOn = true,
       genericShowOn = genericShowOn,
-      use_exact_spellName = item.exactSpellId
+      use_exact_spellName = item.exactSpellId,
+      track = "auto"
     }
   };
   if genericShowOn == "showOnReady" then

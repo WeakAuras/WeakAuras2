@@ -500,6 +500,7 @@ local FakeWeakAurasMixin = {
     setTile = true,
     SetMoverSizer = true,
     SetModel = true,
+    SortDisplayButtons = true,
     Toggle = true,
     ToggleOptions = true,
     UpdateGroupOrders = true,

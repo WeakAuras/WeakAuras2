@@ -886,7 +886,7 @@ local function ConstructTextEditor(frame)
     end
   )
 
-  function group.Open(self, data, path, enclose, multipath, reloadOptions, setOnParent, url, validator)
+  function group.Open(self, data, path, enclose, multipath, reloadOptions, setOnParent, url, validator, timeMachine)
     self.data = data
     self.path = path
     self.multipath = multipath
@@ -895,6 +895,7 @@ local function ConstructTextEditor(frame)
     self.url = url
     self.enclose = enclose
     self.validator = validator
+    self.timeMachine = timeMachine
     if url then
       helpButton:Show()
     else
@@ -1017,21 +1018,69 @@ local function ConstructTextEditor(frame)
     return texts
   end
 
-  function group.Close(self)
-    if self.setOnParent then
-      OptionsPrivate.Private.ValueToPath(self.data, self.path, editor:GetText())
-      WeakAuras.Add(self.data)
-    else
-      local textById = editor.combinedText and extractTexts(editor:GetText())
-      for child in OptionsPrivate.Private.TraverseLeafsOrAura(self.data) do
-        local text = editor.combinedText and (textById[child.id] or "") or editor:GetText()
-        OptionsPrivate.Private.ValueToPath(child, self.multipath and self.path[child.id] or self.path, text)
-        WeakAuras.Add(child)
-        OptionsPrivate.ClearOptions(child.id)
+  ---@param data AuraData
+  ---@param path (string|number)[]
+  ---@return boolean
+  local function ParentPathExists(data, path)
+    for i = 1, #path - 1 do
+      data = data[path[i]]
+      if type(data) ~= "table" then
+        return false
       end
     end
+    return true
+  end
 
-    WeakAuras.ClearAndUpdateOptions(self.data.id)
+  function group.Close(self)
+    if self.setOnParent then
+      if self.timeMachine then
+        OptionsPrivate.Private.TimeMachine:Append({
+          uid = self.data.uid,
+          actionType = "set",
+          path = self.path,
+          payload = editor:GetText()
+        })
+      else
+        OptionsPrivate.Private.ValueToPath(self.data, self.path, editor:GetText())
+        WeakAuras.Add(self.data)
+        WeakAuras.ClearAndUpdateOptions(self.data.id)
+      end
+    else
+      local textById = editor.combinedText and extractTexts(editor:GetText())
+      if self.timeMachine then
+        --- @type actionRecord[]
+        local records = {}
+        for child in OptionsPrivate.Private.TraverseLeafsOrAura(self.data) do
+          local text = editor.combinedText and (textById[child.id] or "") or editor:GetText()
+          local path
+          if self.multipath then
+            path = self.path[child.id]
+          else
+            path = self.path
+          end
+          if path then
+            local data = OptionsPrivate.Private.GetDataByUID(child.uid)
+            if ParentPathExists(data, path) then
+              tinsert(records, {
+                uid = child.uid,
+                actionType = "set",
+                path = path,
+                payload = text
+              })
+            end
+          end
+        end
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
+      else
+        for child in OptionsPrivate.Private.TraverseLeafsOrAura(self.data) do
+          local text = editor.combinedText and (textById[child.id] or "") or editor:GetText()
+          OptionsPrivate.Private.ValueToPath(child, self.multipath and self.path[child.id] or self.path, text)
+          WeakAuras.Add(child)
+          OptionsPrivate.ClearOptions(child.id)
+        end
+        WeakAuras.ClearAndUpdateOptions(self.data.id)
+      end
+    end
 
     editor:ClearFocus()
 

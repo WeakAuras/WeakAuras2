@@ -1115,7 +1115,7 @@ local function ProgressType(data, triggernum)
       return "timed"
     end
   elseif (trigger.type == "custom") then
-    if trigger.custom_type == "event" and trigger.custom_hide == "timed" and trigger.duration then
+    if trigger.custom_type == "event" and trigger.custom_hide ~= "custom" and trigger.duration then
       return "timed";
     elseif (trigger.customDuration and trigger.customDuration ~= "") then
       return "timed";
@@ -1239,7 +1239,7 @@ function HandleEvent(frame, event, arg1, arg2, ...)
   if (event == "PLAYER_ENTERING_WORLD") then
     timer:ScheduleTimer(function()
       HandleEvent(frame, "WA_DELAYED_PLAYER_ENTERING_WORLD", arg1, arg2)
-      Private.ScanForLoads(nil, "WA_DELAYED_PLAYER_ENTERING_WORLD")
+      Private.ScanForLoads(nil, nil, "WA_DELAYED_PLAYER_ENTERING_WORLD")
       Private.StartProfileSystem("generictrigger WA_DELAYED_PLAYER_ENTERING_WORLD");
       Private.CheckCooldownReady();
       Private.CheckItemCooldowns()
@@ -1666,6 +1666,7 @@ function GenericTrigger.Add(data, region)
       if(Private.category_event_prototype[triggerType] or triggerType == "custom") then
         local triggerFuncStr, triggerFunc, untriggerFunc, statesParameter;
         local trigger_events = {};
+        --- @type table|function
         local internal_events = {};
         local trigger_unit_events = {};
         local includePets
@@ -1683,74 +1684,57 @@ function GenericTrigger.Add(data, region)
         if(Private.category_event_prototype[triggerType]) then
           if not(trigger.event) then
             error("Improper arguments to WeakAuras.Add - trigger type is \"event\" but event is not defined");
-          elseif not(event_prototypes[trigger.event]) then
-            if(event_prototypes["Health"]) then
-              trigger.event = "Health";
-            else
-              error("Improper arguments to WeakAuras.Add - no event prototype can be found for event type \""..trigger.event.."\" and default prototype reset failed.");
-            end
           else
-            if (trigger.event == "Combat Log") then
-              if (not trigger.subeventPrefix) then
-                trigger.subeventPrefix = ""
-              end
-              if (not trigger.subeventSuffix) then
-                trigger.subeventSuffix = "";
-              end
-              if not(Private.subevent_actual_prefix_types[trigger.subeventPrefix]) then
-                trigger.subeventSuffix = "";
-              end
-            end
-
             prototype = event_prototypes[trigger.event]
-            triggerFuncStr = ConstructFunction(prototype, trigger);
+            if prototype then
+              triggerFuncStr = ConstructFunction(prototype, trigger);
 
-            statesParameter = prototype.statesParameter;
-            triggerFunc = Private.LoadFunction(triggerFuncStr, id);
+              statesParameter = prototype.statesParameter;
+              triggerFunc = Private.LoadFunction(triggerFuncStr, id);
 
-            durationFunc = prototype.durationFunc;
-            nameFunc = prototype.nameFunc;
-            iconFunc = prototype.iconFunc;
-            textureFunc = prototype.textureFunc;
-            stacksFunc = prototype.stacksFunc;
-            loadFunc = prototype.loadFunc;
-            loadInternalEventFunc = prototype.loadInternalEventFunc;
+              durationFunc = prototype.durationFunc;
+              nameFunc = prototype.nameFunc;
+              iconFunc = prototype.iconFunc;
+              textureFunc = prototype.textureFunc;
+              stacksFunc = prototype.stacksFunc;
+              loadFunc = prototype.loadFunc;
+              loadInternalEventFunc = prototype.loadInternalEventFunc;
 
-            if (prototype.overlayFuncs) then
-              overlayFuncs = {};
-              local dest = 1;
-              for i, v in ipairs(prototype.overlayFuncs) do
-                local enable = true
-                if type(v.enable) == "function" then
-                  enable = v.enable(trigger)
-                elseif type(v.enable) == "boolean" then
-                  enable = v.enable
-                end
-                if enable then
-                  overlayFuncs[dest] = v.func;
-                  dest = dest + 1;
+              if (prototype.overlayFuncs) then
+                overlayFuncs = {};
+                local dest = 1;
+                for i, v in ipairs(prototype.overlayFuncs) do
+                  local enable = true
+                  if type(v.enable) == "function" then
+                    enable = v.enable(trigger)
+                  elseif type(v.enable) == "boolean" then
+                    enable = v.enable
+                  end
+                  if enable then
+                    overlayFuncs[dest] = v.func;
+                    dest = dest + 1;
+                  end
                 end
               end
-            end
 
-            if (prototype.automaticrequired) then
-              untriggerFunc = trueFunction
-            elseif prototype.timedrequired then
-              automaticAutoHide = true
-              duration = tonumber(trigger.duration or "1")
-            else
-              WeakAuras.prettyPrint("Invalid Prototype found: " .. prototype.name)
-            end
-
-            if prototype.countEvents then
-              if trigger.use_count and type(trigger.count) == "string" and trigger.count ~= "" then
-                counter = Private.ExecEnv.CreateTriggerCounter(trigger.count)
+              if (prototype.automaticrequired) then
+                untriggerFunc = trueFunction
+              elseif prototype.timedrequired then
+                automaticAutoHide = true
+                duration = tonumber(trigger.duration or "1")
               else
-                counter = Private.ExecEnv.CreateTriggerCounter()
+                WeakAuras.prettyPrint("Invalid Prototype found: " .. prototype.name)
               end
-            end
 
-            if(prototype) then
+              if prototype.countEvents then
+                if trigger.use_count and type(trigger.count) == "string" and trigger.count ~= "" then
+                  counter = Private.ExecEnv.CreateTriggerCounter(trigger.count)
+                else
+                  counter = Private.ExecEnv.CreateTriggerCounter()
+                end
+              end
+
+              --- @type table|fun(trigger: triggerData): table
               local trigger_all_events = prototype.events;
               internal_events = prototype.internal_events;
               force_events = prototype.force_events;
@@ -1761,8 +1745,13 @@ function GenericTrigger.Add(data, region)
                 end
               end
 
-              if trigger.event == "Combat Log" and trigger.subeventPrefix and trigger.subeventSuffix then
-                tinsert(trigger_subevents, trigger.subeventPrefix .. trigger.subeventSuffix)
+              local subeventPrefix = trigger.subeventPrefix or ""
+              local subeventSuffix = trigger.subeventSuffix or ""
+              if not Private.subevent_actual_prefix_types[subeventPrefix] then
+                subeventSuffix = ""
+              end
+              if trigger.event == "Combat Log" then
+                tinsert(trigger_subevents, subeventPrefix .. subeventSuffix)
               end
 
               if (type(trigger_all_events) == "function") then
@@ -1793,7 +1782,7 @@ function GenericTrigger.Add(data, region)
           end
 
           if(trigger.custom_type == "status" or trigger.custom_type == "event" and trigger.custom_hide == "custom") then
-            untriggerFunc = WeakAuras.LoadFunction("return "..(untrigger.custom or ""), data.id);
+            untriggerFunc = WeakAuras.LoadFunction("return "..(untrigger and untrigger.custom or ""), data.id);
             if (not untriggerFunc) then
               untriggerFunc = trueFunction;
             end
@@ -1901,7 +1890,7 @@ function GenericTrigger.Add(data, region)
             statesParameter = "full";
           end
 
-          if(trigger.custom_type == "event" and trigger.custom_hide == "timed") then
+          if(trigger.custom_type == "event" and (trigger.custom_hide ~= "custom")) then
             automaticAutoHide = true;
             if (not trigger.dynamicDuration) then
               duration = tonumber(trigger.duration);
@@ -1915,7 +1904,7 @@ function GenericTrigger.Add(data, region)
           triggerFunc = triggerFunc,
           untriggerFunc = untriggerFunc,
           statesParameter = statesParameter,
-          event = trigger.event,
+          event = event_prototypes[trigger.event] and trigger.event or nil,
           events = trigger_events,
           onUpdateThrottle = trigger.onUpdateThrottle,
           ignorePartyUnitsInRaid = ignorePartyUnitsInRaid,
@@ -5085,7 +5074,7 @@ function GenericTrigger.GetTriggerConditions(data, triggernum)
     if (trigger.custom_type == "status" or trigger.custom_type == "event") then
       local result = {};
 
-      local canHaveDurationFunc = trigger.custom_type == "status" or (trigger.custom_type == "event" and (trigger.custom_hide ~= "timed" or trigger.dynamicDuration));
+      local canHaveDurationFunc = trigger.custom_type == "status" or (trigger.custom_type == "event" and (trigger.custom_hide == "custom" or trigger.dynamicDuration));
 
       if (canHaveDurationFunc and trigger.customDuration and trigger.customDuration ~= "") then
         result.expirationTime = commonConditions.expirationTime;
@@ -5209,8 +5198,13 @@ function GenericTrigger.GetTriggerDescription(data, triggernum, namestable)
   local prototype = GenericTrigger.GetPrototype(trigger)
   if prototype then
     tinsert(namestable, {L["Trigger:"], (prototype.name or L["Undefined"])});
-    if(trigger.event == "Combat Log" and trigger.subeventPrefix and trigger.subeventSuffix) then
-      tinsert(namestable, {L["Message type:"], (Private.subevent_prefix_types[trigger.subeventPrefix] or L["Undefined"]).." "..(Private.subevent_suffix_types[trigger.subeventSuffix] or L["Undefined"])});
+    local subeventPrefix = trigger.subeventPrefix or ""
+    local subeventSuffix = trigger.subeventSuffix or ""
+    if not Private.subevent_actual_prefix_types[subeventPrefix] then
+      subeventSuffix = ""
+    end
+    if trigger.event == "Combat Log" then
+      tinsert(namestable, {L["Combat Log:"], (Private.subevent_prefix_types[subeventPrefix] or L["Undefined"]).." "..(Private.subevent_suffix_types[subeventSuffix] or L["Undefined"])});
     end
   else
     tinsert(namestable, {L["Trigger:"], L["Custom"]});
@@ -5249,6 +5243,81 @@ do
   elseif class == "ROGUE" then
     function WeakAuras.CalculatedGcdDuration()
       return 1
+    end
+  end
+end
+
+---@param data auraData
+---@param triggernum number
+---@param triggerType triggerTypes
+---@param triggerEvent string
+---@param records actionRecord[]
+GenericTrigger.SetDefaultsForTrigger = function(data, triggernum, triggerType, triggerEvent, records)
+  if not Private.category_event_prototype[triggerType] then return end
+
+  local prototype = Private.event_prototypes[triggerEvent]
+  if not prototype then return end
+
+  local trigger = data.triggers[triggernum].trigger
+
+  for _, arg in ipairs(prototype.args) do
+    if arg.default ~= nil then
+      if arg.values then
+        local values
+        if(type(arg.values) == "function") then
+          local tmp = CopyTable(trigger)
+          tmp.type = triggerType
+          tmp.event = triggerEvent
+          values = arg.values(tmp);
+        else
+          if Private[arg.values] then
+            values = Private[arg.values]
+          else
+            values = WeakAuras[arg.values]
+          end
+        end
+
+        local defaultIsTable = type(arg.default) == "table"
+        local existingIsTable = type(trigger[arg.name]) == "table"
+
+        -- Support "use specific" flag
+        local specificKey = (arg.type == "unit" or arg.type == "currency") and ("use_specific_" .. arg.name)
+        local isSpecific = specificKey and trigger[specificKey]
+
+        if trigger[arg.name] == nil or values[isSpecific and "member" or trigger[arg.name]] == nil
+           or defaultIsTable ~= existingIsTable
+        then
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", arg.name},
+            payload = arg.default
+          })
+
+          if isSpecific then
+            tinsert(records, {
+              actionType = "set",
+              uid = data.uid,
+              path = {"triggers", triggernum, "trigger", specificKey},
+              payload = nil
+            })
+          end
+        end
+      else
+        local defaultIsTable = type(arg.default) == "table"
+        local existingIsTable = type(trigger[arg.name]) == "table"
+
+        if trigger[arg.name] == nil
+          or defaultIsTable ~= existingIsTable
+        then
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", arg.name},
+            payload = arg.default
+          })
+        end
+      end
     end
   end
 end
