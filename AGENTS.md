@@ -66,6 +66,59 @@ exported display data also crosses addon versions.
 - Do not move runtime state into the options package. The options package may
   not be loaded during combat, login, or normal event handling.
 
+## Undo and changes to aura data
+
+The options change aura data through `Private.TimeMachine` in
+`WeakAuras/TimeMachine.lua`, which provides undo and redo. Two rules follow:
+
+- Create a record only for something the user did.
+- Change aura data only through a record. Do not write to it while an aura is
+  added, shown, or animated, or while options are built or read. Use a default
+  when you read a missing value, instead of storing it.
+
+`WeakAuras.PreAdd` migrates and validates data. It runs on import, before the
+import window compares the auras, and again on every add. There it may bring old
+or imported data into shape, but it must not change data that is already in
+shape, because undo and redo add the aura too.
+
+Some code does not use `TimeMachine` yet: importing and updating auras in
+`WeakAurasOptions/OptionsFrames/Update.lua`, the display options in
+`WeakAurasOptions/RegionOptions/` and `WeakAurasOptions/SubRegionOptions/`, the
+group options, and most of the conditions. It writes to `data` and calls
+`WeakAuras.Add`. Follow the surrounding code there, and do not convert it as a
+side effect of another change. Do not add new direct writes to converted code.
+
+When you write or review a setter that uses `TimeMachine`:
+
+- Append one record per change, with `uid`, `actionType`, `path`, and `payload`.
+  Prefer the specific actions, such as `insert`, `remove`, and `swap`, over a
+  `set` of the whole table. Records for collapsed sections have no `uid`.
+- Put everything that one user action changes into one transaction, with
+  `AppendMany` or `StartTransaction` and `Commit`. This includes data that
+  depends on the change: conditions, progress sources, and text replacements
+  that refer to a trigger by number, user values of a changed custom option,
+  and each aura of a multi-selection.
+- Inside a transaction, `Append` only collects records, and `Commit` applies
+  them. Until then `data` has the old state, so compute indices for the state in
+  which the record will run. A single `Append` outside a transaction applies at
+  once.
+- Every path out of a transaction must reach `Commit` or `Reject`.
+- Give a table payload its own copy. The record and the aura share the table
+  that you pass.
+- Do not call `WeakAuras.Add` or `WeakAuras.ClearAndUpdateOptions` after an
+  append. The actions add the aura, and each step refreshes the options.
+  `WeakAuras.Add` also deletes the undo history, so call it only for changes
+  that cannot be undone.
+- Name additional work in `effects`: `load` when load conditions change,
+  `sortDisplayButtons` when the list can change its order, and
+  `updateThumbnail` when the icon in the list can change. Effects also run on
+  undo and redo.
+- A new action needs an inverter that restores the exact old state, including
+  fields that did not exist. Inverters only read; they must not change data.
+
+Check a change by comparing the complete aura data before the change with the
+data after an undo, and the data after the change with the data after a redo.
+
 ## Supported game versions
 
 The addon supports Cataclysm, Mists, The Burning Crusade, Classic Era, and
