@@ -150,6 +150,8 @@ output and you use the owning generator.
 - `.github/scripts/update-atlas-files.sh` and
   `.github/scripts/atlas_update.lua` generate atlas data.
 - `.github/scripts/discordupdate.py` generates `WeakAuras/DiscordList.lua`.
+- `.github/scripts/update-titan-talents.py` generates
+  `WeakAuras/Talents_Wrath.lua`.
 - `generate_changelog.sh` generates changelog output, including
   `WeakAurasOptions/Changelog.lua`.
 - `babelfish.lua` extracts localization phrases. `update_translations.sh`

@@ -1,0 +1,36 @@
+name: Create Titan Talents Update Pull Request
+
+on:
+  schedule:
+    - cron: "0 10 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  titanTalentsUpdate:
+    if: github.repository == 'WeakAuras/WeakAuras2'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+
+      - name: Update Titan Talents from wago.tools
+        run: python3 .github/scripts/update-titan-talents.py "$RUNNER_TEMP/talents.md"
+        shell: bash
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        with:
+          branch: update-titan-talents
+          commit-message: Update Titan Talents from wago.tools
+          title: Update Titan Talents from wago.tools
+          body-path: ${{ runner.temp }}/talents.md
+          delete-branch: true
+          add-paths: WeakAuras/Talents_Wrath.lua
