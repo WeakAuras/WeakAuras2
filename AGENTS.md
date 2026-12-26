@@ -49,6 +49,9 @@ file after its dependencies.
 - When changing per-aura state, check both rename and deletion in
   `WeakAuras/WeakAuras.lua`. Keep cached UI rows consistent with the state,
   use the existing lifecycle hooks, and respect their `.toc` load order.
+- A group or a multi-selection can contain auras of different types, and a
+  condition may exist in only some of them. Options code that goes through the
+  children must skip those that do not have the setting.
 
 ## Persistent and wire data
 
@@ -59,6 +62,23 @@ exported display data also crosses addon versions.
   compatibility behavior.
 - Add display-data migrations in `WeakAuras/Modernize.lua` when a shape change
   needs old data to continue to work.
+- Renaming a setting, or changing its type, such as making a trigger argument
+  `multiEntry` or a `toggle` a `multiselect`, needs a new `internalVersion` in
+  `WeakAuras/WeakAuras.lua` and a step in `WeakAuras/Modernize.lua`. Convert
+  the companion fields too, such as `use_<name>` and `<name>_operator`, and the
+  conditions that refer to the setting. Otherwise the old value stays in the
+  data and is silently ignored.
+- The steps in `WeakAuras/Modernize.lua` never run again for auras that already
+  passed them. Correcting an old step only affects data that is still in the
+  old format. Do not add a new version to repair auras that users have lived
+  with for a long time. Ask first.
+- Conditions refer to sub elements by index, as in `sub.3.text_color`. Code that
+  inserts, removes, or moves an entry of `subRegions` must adjust these
+  properties. An index can have more than one digit.
+- The archive keeps the table that you store until the end of the session. Pass
+  a copy if the data can still change. Nothing reads the import history in
+  `WeakAuras/History.lua` yet. It is collected for a planned feature, so do not
+  remove it as unused code.
 - Review `WeakAuras/Transmission.lua` for changes that affect import, export,
   serialization, or supported data versions.
 - Preserve deterministic ordering where serialized output or user-visible
@@ -123,6 +143,8 @@ data after an undo, and the data after the change with the data after a redo.
 
 The addon supports Cataclysm, Mists, The Burning Crusade, Classic Era, and
 Wrath/Titan. Each package has parallel `.toc` files for these clients.
+Cataclysm is currently not an active Classic version. Its code is kept for a
+possible return: keep it consistent, but do not spend time on testing it.
 
 - Keep common behavior in common files when the WoW APIs have the same
   contract. Put real client differences in the existing flavor files, such as
