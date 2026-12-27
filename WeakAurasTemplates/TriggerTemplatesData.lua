@@ -5477,14 +5477,6 @@ local function handleItem(item)
       item.load.talent.multi[item.talent] = true
     end
   end
-  if (item.pvptalent) then
-    item.load = item.load or {};
-    item.load.use_pvptalent = true;
-    item.load.pvptalent = {
-      single = item.pvptalent,
-      multi = {};
-    }
-  end
   -- form field is lazy handled by a usable condition
   if item.form then
     item.usable = true

@@ -692,7 +692,7 @@ templates.class.WARLOCK = {
         { spell = 18288, type = "ability", buff = true, talent = 9}, -- Amplify Curse
         { spell = 18708, type = "ability", talent = 28}, -- Fel Domination
         { spell = 18877, type = "ability", requiresTarget = true, debuff = true, talent = 88}, -- Shadowburn
-        { spell = 30108, ability = "ability", debuff = true, requiresTarget = true, talent = 21}, -- Unstable Affliction
+        { spell = 30108, type = "ability", debuff = true, requiresTarget = true, talent = 21}, -- Unstable Affliction
         { spell = 30283, type = "ability", debuff = true, talent = 101}, -- Fel Domination
       },
       icon = 135808
@@ -1045,27 +1045,6 @@ local function handleItem(item)
       };
       item.load.use_talent = true;
     end
-  end
-  if (item.pvptalent) then
-    item.load = item.load or {};
-    item.load.use_pvptalent = true;
-    item.load.pvptalent = {
-      single = item.pvptalent,
-      multi = {};
-    }
-  end
-  if (item.covenant) then
-    item.load = item.load or {}
-    item.load.use_covenant = true
-    item.load.covenant = {
-      single = item.covenant,
-      multi = {}
-    }
-  end
-  if (item.bonusItemId) then
-    item.load = item.load or {}
-    item.load.use_item_bonusid_equipped = true
-    item.load.item_bonusid_equipped = tostring(item.bonusItemId)
   end
   -- form field is lazy handled by a usable condition
   if item.form then

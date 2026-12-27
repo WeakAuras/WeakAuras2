@@ -910,10 +910,6 @@ function WeakAuras.ClearAndUpdateOptions(id, clearChildren)
   frame:ClearAndUpdateOptions(id, clearChildren)
 end
 
-function WeakAuras.SortDisplayButtons(filter, overrideReset)
-  OptionsPrivate.SortDisplayButtons(filter, overrideReset)
-end
-
 function OptionsPrivate.ClearOptions(id)
   frame:ClearOptions(id)
 end
@@ -1954,6 +1950,10 @@ function WeakAuras.NewAura(sourceData, regionType, targetId)
   local new_id = OptionsPrivate.Private.FindUnusedId("New")
   local data = {id = new_id, regionType = regionType, uid = WeakAuras.GenerateUniqueID()}
   WeakAuras.DeepMixin(data, OptionsPrivate.Private.data_stub);
+  if regionType ~= "group" and regionType ~= "dynamicgroup" then
+    -- Setup default trigger, if not yet set
+    WeakAuras.DeepMixin(data, {triggers = {[1] = {trigger = {type = "aura2"}, untrigger = {}}}})
+  end
   if (sourceData) then
     WeakAuras.DeepMixin(data, sourceData);
   end

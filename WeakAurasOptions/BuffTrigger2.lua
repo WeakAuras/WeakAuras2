@@ -91,13 +91,6 @@ local function getAuraMatchesList(name, showSpellIdRecommendation)
   end
 end
 
-local function shiftTable(tbl, pos)
-  local size = #tbl
-  for i = pos, size, 1 do
-    tbl[i] = tbl[i + 1]
-  end
-end
-
 -- Counts the Names or SpellIds in a aura, recursively.
 local function CountNames(data, triggernum, name)
   local result = 0
@@ -261,13 +254,15 @@ local function CreateNameOptions(aura_options, data, triggernum, size, isExactSp
         --- @type actionRecord[]
         local records = {}
         if v == "" then
-          tinsert(records, {
-            actionType = "remove",
-            uid = data.uid,
-            path = { "triggers", triggernum, "trigger", optionKey },
-            payload = i,
-            effects = {"updateThumbnail"}
-          })
+          if trigger[optionKey] and trigger[optionKey][i] then
+            tinsert(records, {
+              actionType = "remove",
+              uid = data.uid,
+              path = { "triggers", triggernum, "trigger", optionKey },
+              payload = i,
+              effects = {"updateThumbnail"}
+            })
+          end
         else
           if isExactSpellId then
             tinsert(records, {

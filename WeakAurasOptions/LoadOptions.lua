@@ -341,6 +341,14 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             if arg.multiNoSingle then
               if v == true then
                 payload = false
+                if not trigger[realname] or not trigger[realname].multi then
+                  tinsert(records, {
+                    uid = data.uid,
+                    actionType = "set",
+                    path = appendPath(basePath, realname, "multi"),
+                    payload = {},
+                  })
+                end
               else
                 payload = nil
               end
@@ -479,8 +487,6 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           if not skipBecauseDisabled then
             if type(base[realname]) == "table" then
               countEntries = max(#base[realname], countEntries)
-            elseif base[realname] ~= nil then
-              countEntries = max(1, countEntries)
             end
           end
         end
@@ -782,7 +788,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
                 if arg.noValidation then
                   return value and tostring(value)
                 end
-                if value == nil then
+                if value == nil or value == "" then
                   return nil
                 end
                 return (useExactSpellId and L["Invalid Spell ID"] or L["Invalid Spell Name/ID/Link"]) .. "\0"
@@ -792,13 +798,20 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             end,
             set = function(info, v)
               local fixedInput = v;
-              if not arg.noValidation then
-                if(arg.type == "aura") then
-                  fixedInput = WeakAuras.spellCache.CorrectAuraName(v);
-                elseif(arg.type == "spell") then
-                  fixedInput = CorrectSpellName(v);
-                elseif(arg.type == "item") then
-                  fixedInput = CorrectItemName(v);
+              if v == "" then
+                if multiEntry then
+                  fixedInput = nil -- setValue removes the entry
+                end
+              elseif not arg.noValidation then
+                if arg.type == "aura" then
+                  fixedInput = WeakAuras.spellCache.CorrectAuraName(v)
+                elseif arg.type == "spell" then
+                  fixedInput = CorrectSpellName(v)
+                elseif arg.type == "item" then
+                  fixedInput = CorrectItemName(v)
+                end
+                if fixedInput == nil then
+                  return
                 end
               end
               OptionsPrivate.Private.TimeMachine:AppendMany(setValue(data.uid, triggernum, realname, fixedInput, multiEntry, entryNumber, arg.updateThumbnail))
@@ -851,10 +864,6 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
 
               if (not use) then
                 return nil;
-              end
-
-              if trigger[realname] == nil and arg.default then
-                return arg.default;
               end
 
               return trigger[realname] or nil;

@@ -1343,15 +1343,6 @@ do
   end
 end
 
----@type table<number, string>
-if WeakAuras.IsRetail() then
-  Private.covenant_types = {}
-  Private.covenant_types[0] = L["None"]
-  for i = 1, 4 do
-    Private.covenant_types[i] = C_Covenants.GetCovenantData(i).name
-  end
-end
-
 ---@type table<string, string>
 Private.faction_group = {
   Alliance = L["Alliance"],
@@ -3936,21 +3927,7 @@ Private.non_transmissable_fields_v2000 = {
 Private.data_stub = {
   -- note: this is the minimal data stub which prevents false positives in diff upon reimporting an aura.
   -- pending a refactor of other code which adds unnecessary fields, it is possible to shrink it
-  triggers = {
-    {
-      trigger = {
-        type = "aura2",
-        names = {},
-        event = "Health",
-        subeventPrefix = "SPELL",
-        subeventSuffix = "_CAST_START",
-        spellIds = {},
-        unit = "player",
-        debuffType = "HELPFUL",
-      },
-      untrigger = {},
-    },
-  },
+  triggers = {},
   load = {
     size = {
       multi = {},

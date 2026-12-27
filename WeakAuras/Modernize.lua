@@ -2500,6 +2500,26 @@ function Private.Modernize(data, oldSnapshot)
   end
 
   if data.internalVersion < 91 then
+    local oldFirstTriggerStub = {
+      trigger = {
+        type = "aura2",
+        names = {},
+        event = "Health",
+        subeventPrefix = "SPELL",
+        subeventSuffix = "_CAST_START",
+        spellIds = {},
+        unit = "player",
+        debuffType = "HELPFUL",
+      },
+      untrigger = {}
+    }
+
+    data.triggers = data.triggers or {}
+    if not data.controlledChildren then
+      data.triggers[1] = data.triggers[1] or {}
+      Private.validate(data.triggers[1], oldFirstTriggerStub)
+    end
+
     -- Set Defaults into triggers, that previously didn't have them
     local toAdjust = {
       ["Unit Characteristics"] = {
@@ -2524,37 +2544,34 @@ function Private.Modernize(data, oldSnapshot)
         unit = "target"
       },
       ["Cooldown Progress (Spell)"] = {
-        spellName = 0,
+        spellName = "",
         genericShowOn = "showOnCooldown",
         track = "auto"
       },
       ["Cooldown Ready (Spell)"] = {
-        spellName = 0,
+        spellName = "",
       },
       ["Cooldown Progress (Item)"] = {
-        itemName = 0,
+        itemName = "",
         genericShowOn = "showOnCooldown"
       },
       ["Cooldown Progress (Equipment Slot)"] = {
         genericShowOn = "showOnCooldown"
       },
       ["Cooldown Ready (Item)"] = {
-        itemName = 0,
-      },
-      ["Cooldown Ready (Equipment Slot)"] = {
-        itemSlot = 1
+        itemName = "",
       },
       ["Charges Changed"] = {
-        spellName = 0
+        spellName = ""
       },
       ["Swing Timer"] = {
         hand = "main"
       },
       ["Action Usable"] = {
-        spellName = 0
+        spellName = ""
       },
       ["Item Count"] = {
-        itemName = 0
+        itemName = ""
       },
       ["Weapon Enchant"] = {
         showOn = "showOnActive",
@@ -2564,7 +2581,7 @@ function Private.Modernize(data, oldSnapshot)
         essence = 1
       },
       ["Item Equipped"] = {
-        itemName = 0
+        itemName = ""
       },
       ["Crowd Controlled"] = {
         controlType = "STUN",

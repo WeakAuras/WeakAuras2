@@ -7,8 +7,6 @@ if not WeakAuras.IsLibsOK() then
   return
 end
 
-local keepOpenForReload = {}
-
 local widgetType, widgetVersion = "WeakAurasMiniTalent", 6
 local AceGUI = LibStub and LibStub("AceGUI-3.0", true)
 if not AceGUI or (AceGUI:GetWidgetVersion(widgetType) or 0) >= widgetVersion then

@@ -1011,6 +1011,7 @@ end
 
 local function CreateSetAll(subOption, getAll)
   return function(data, info, ...)
+    -- pauseOptionsProcessing can be deleted once everything is timemachined.
     OptionsPrivate.Private.pauseOptionsProcessing(true);
     local suspended = OptionsPrivate.Private.PauseAllDynamicGroups()
     local before = getAll(data, info, ...)
@@ -1060,7 +1061,6 @@ end
 
 local function CreateSetAllTimeMachine(subOption, getAll)
   return function(data, info, ...)
-    OptionsPrivate.Private.pauseOptionsProcessing(true);
     OptionsPrivate.Private.TimeMachine:StartTransaction()
     local suspended = OptionsPrivate.Private.PauseAllDynamicGroups()
     local before = getAll(data, info, ...)
@@ -1103,7 +1103,6 @@ local function CreateSetAllTimeMachine(subOption, getAll)
     OptionsPrivate.Private.TimeMachine:Commit()
 
     OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
-    OptionsPrivate.Private.pauseOptionsProcessing(false);
   end
 end
 

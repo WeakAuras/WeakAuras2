@@ -5499,7 +5499,7 @@ Private.event_prototypes = {
         test = "true",
         showExactOption = true,
         updateThumbnail = true,
-        default = 0
+        default = ""
       },
       {
         name = "extra Cooldown Progress (Spell)",
@@ -5817,7 +5817,7 @@ Private.event_prototypes = {
         init = "arg",
         showExactOption = true,
         test = "match",
-        default = 0,
+        default = "",
         updateThumbnail = true
       },
       {
@@ -5902,7 +5902,7 @@ Private.event_prototypes = {
         init = "arg",
         showExactOption = true,
         test = "match",
-        default = 0,
+        default = "",
         updateThumbnail = true
       },
       {
@@ -6028,7 +6028,7 @@ Private.event_prototypes = {
         display = L["Item"],
         type = "item",
         test = "true",
-        default = 0,
+        default = "",
         updateThumbnail = true
       },
       {
@@ -6414,7 +6414,7 @@ Private.event_prototypes = {
         type = "item",
         init = "arg",
         updateThumbnail = true,
-        default = 0
+        default = ""
       },
       {
         name = "itemId",
@@ -6452,12 +6452,12 @@ Private.event_prototypes = {
     events = {},
     internal_events = function(trigger)
       return {
-        "ITEM_SLOT_COOLDOWN_READY:" .. (trigger.itemSlot)
+        "ITEM_SLOT_COOLDOWN_READY:" .. (trigger.itemSlot or 0)
       }
     end,
     name = L["Cooldown Ready Event (Slot)"],
     loadFunc  = function(trigger)
-      WeakAuras.WatchItemSlotCooldown(trigger.itemSlot);
+      WeakAuras.WatchItemSlotCooldown(trigger.itemSlot or 0);
     end,
     init = function(trigger)
       local ret = [[
@@ -6470,12 +6470,12 @@ Private.event_prototypes = {
         local icon = GetInventoryItemTexture("player", itemSlot)
       ]]
 
-      return ret:format(trigger.itemSlot)
+      return ret:format(trigger.itemSlot or 0)
     end,
     GetNameAndIcon = function(trigger)
-      local item = GetInventoryItemID("player", trigger.itemSlot)
+      local item = GetInventoryItemID("player", trigger.itemSlot or 0)
       local name = item and C_Item.GetItemInfo(item) or nil
-      local icon = GetInventoryItemTexture("player", trigger.itemSlot)
+      local icon = GetInventoryItemTexture("player", trigger.itemSlot or 0)
       return name, icon
     end,
     statesParameter = "one",
@@ -6827,7 +6827,7 @@ Private.event_prototypes = {
         test = "true",
         showExactOption = true,
         store = true,
-        default = 0,
+        default = "",
         updateThumbnail = true
       },
       {
@@ -7798,7 +7798,7 @@ Private.event_prototypes = {
         type = "item",
         showExactOption = true,
         test = "true",
-        default = 0
+        default = ""
       },
       {
         name = "itemId",
@@ -8352,6 +8352,7 @@ Private.event_prototypes = {
         test = "true",
         values = "actual_unit_types_cast",
         store = true,
+        default = "player",
         conditionType = "select",
         conditionTest = function(state, needle, op)
           return state and (UnitIsUnit(needle, state.unit or '') == (op == "=="))
@@ -8690,7 +8691,7 @@ Private.event_prototypes = {
       end
     end,
     init = function(trigger)
-      local rune = trigger.rune
+      local rune = trigger.rune or 0
       local ret
       if WeakAuras.IsWrathOrCataOrMists() then
         ret = [[
@@ -8956,7 +8957,7 @@ Private.event_prototypes = {
         required = true,
         test = "true",
         only_exact = true,
-        default = 0,
+        default = "",
         updateThumbnail = true
       },
       {
@@ -9267,7 +9268,7 @@ Private.event_prototypes = {
     force_events = "PLAYER_EQUIPMENT_CHANGED",
     name = L["Equipment Set Equipped"],
     init = function(trigger)
-      local itemSetName = type(trigger.itemSetName) == "string" and ("[=[" .. trigger.itemSetName .. "]=]") or "nil";
+      local itemSetName = type(trigger.itemSetName) == "string" and ("[=[" .. trigger.itemSetName .. "]=]") or "''";
 
       local ret = [[
         local useItemSetName = %s;
@@ -9281,7 +9282,7 @@ Private.event_prototypes = {
       return ret:format(trigger.use_itemSetName and "true" or "false", itemSetName, trigger.use_inverse and "true" or "false", trigger.use_partial and "true" or "false");
     end,
     GetNameAndIcon = function(trigger)
-      local name, icon = WeakAuras.GetEquipmentSetInfo(trigger.use_itemSetName and trigger.itemSetName or nil, true)
+      local name, icon = WeakAuras.GetEquipmentSetInfo(trigger.use_itemSetName and (trigger.itemSetName or "") or nil, true)
       return name, icon
     end,
     statesParameter = "one",
@@ -11618,7 +11619,7 @@ Private.event_prototypes = {
           local triggerResult = true;
       ]=]
       if (trigger.use_range) then
-        local range = trigger.range or 8
+        local range = tonumber(trigger.range) or 8
         if (trigger.range_operator == "<=") then
           ret = ret .. "triggerResult = max <= " .. tostring(range) .. "\n";
         else
@@ -11673,16 +11674,17 @@ Private.event_prototypes = {
         display = L["Distance"],
         type = "number",
         operator_types = "without_equal",
-        test = "triggerResult",
+        test = "true",
         conditionType = "number",
         conditionTest = function(state, needle, needle2)
           return state and WeakAuras.CheckRange(state.unit, needle, needle2);
         end,
-        noProgressSource = true
+        noProgressSource = true,
+        default = "8"
       },
       {
         hidden = true,
-        test = "UnitExists(unit)"
+        test = "UnitExists(unit) and triggerResult"
       }
     },
     automaticrequired = true,

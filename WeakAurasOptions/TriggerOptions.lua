@@ -391,7 +391,7 @@ do
 
   --- @param base table
   --- @param path (string|number)[]
-  --- @return string[], string[], string
+  --- @return string[], string[], string, string?
   local function GetPropertyPaths(base, path)
     if #path == 0 then
       return {"displayText"}, {}, "displayText_format_"
@@ -403,8 +403,10 @@ do
     elseif path[1] == "actions" then
       local propertyPath = CopyTable(path)
       tinsert(propertyPath, "message")
+      local whisperDest = CopyTable(path)
+      tinsert(whisperDest, "message_dest")
       local formatPath = CopyTable(path)
-      return propertyPath, formatPath, "message_format_"
+      return propertyPath, formatPath, "message_format_", whisperDest
     elseif path[1] == "conditions" then
       if base.property == "chat" then
         local propertyPath = CopyTable(path)
@@ -412,7 +414,10 @@ do
         tinsert(propertyPath, "message")
         local formatPath = CopyTable(path)
         tinsert(formatPath, "value")
-        return propertyPath, formatPath, "message_format_"
+        local whisperDest = CopyTable(path)
+        tinsert(whisperDest, "value")
+        tinsert(whisperDest, "message_dest")
+        return propertyPath, formatPath, "message_format_", whisperDest
       elseif base.property == "displayText" then
         local propertyPath = CopyTable(path)
         tinsert(propertyPath, "value")
@@ -442,50 +447,68 @@ do
     -- via ContainsPlaceHoldersPredicate
     -- For the simple string change, that's easy enough. For the format replacement, we remember
     -- the replacements we need to do in formatReplacements
+    -- Kept symbols are symbols who are unchanged, their settings should not be overwritten
+    -- Which can happen if a text contains e.g. %2.p, on delete, we convert that to %p
+    -- If the text contains a %p, we don't overwrite, otherwise we move format settings for %2.p to %p
     local formatReplacements = {}
+    local keptSymbols = {}
     local function Change(base, path)
-      local propertyPath, formatBasePath, formatPrefix = GetPropertyPaths(base, path)
+      local propertyPath, formatBasePath, formatPrefix, whisperDest = GetPropertyPaths(base, path)
 
-      --- @type symbolPosition[]
-      local replacements = {}
+      local function handleOneText(propertyPath, moveFormat)
+        --- @type symbolPosition[]
+        local replacements = {}
 
-      local function symbolCallback(symbol, startPos, endPos)
-        perSymbolCallback(replacements, {symbol = symbol, startPos = startPos, endPos = endPos})
-      end
+        local formatBase = moveFormat and GetFromPath(data, formatBasePath)
 
-      local text = GetFromPath(data, propertyPath)
-
-      if type(text) == "string" then
-        OptionsPrivate.Private.ContainsPlaceHoldersPredicate(text, symbolCallback, false)
-
-        for i = #replacements, 1, -1 do
-          local replacement = replacements[i]
-          text = string.sub(text, 1, replacement.startPos - 1)
-                 .. replacement.symbol
-                 .. string.sub(text, replacement.endPos + 1)
+        local function symbolCallback(symbol, startPos, endPos)
+          local replaced = perSymbolCallback(replacements, {symbol = symbol, startPos = startPos, endPos = endPos})
+          if not replaced and formatBase then
+            keptSymbols[formatBase] = keptSymbols[formatBase] or {}
+            keptSymbols[formatBase][formatPrefix .. symbol] = true
+          end
         end
 
-        if #replacements > 0 then
-          tinsert(records, {
-            actionType = "set",
-            uid = data.uid,
-            path = propertyPath,
-            payload = text
-          })
+        local text = GetFromPath(data, propertyPath)
+
+        if type(text) == "string" then
+          OptionsPrivate.Private.ContainsPlaceHoldersPredicate(text, symbolCallback, false)
 
           for i = #replacements, 1, -1 do
             local replacement = replacements[i]
-            local base = GetFromPath(data, formatBasePath)
-            if base then
-              formatReplacements[base] = formatReplacements[base] or {}
-              formatReplacements[base][formatPrefix] = formatReplacements[base][formatPrefix] or {}
-              formatReplacements[base][formatPrefix][replacement.oldSymbol] = {
-                formatBasePath = formatBasePath,
-                newSymbol = replacement.symbol
-              }
+            text = string.sub(text, 1, replacement.startPos - 1)
+                  .. replacement.symbol
+                  .. string.sub(text, replacement.endPos + 1)
+          end
+
+          if #replacements > 0 then
+            tinsert(records, {
+              actionType = "set",
+              uid = data.uid,
+              path = propertyPath,
+              payload = text
+            })
+
+            if moveFormat then
+              for i = #replacements, 1, -1 do
+                local replacement = replacements[i]
+                local base = GetFromPath(data, formatBasePath)
+                if base then
+                  formatReplacements[base] = formatReplacements[base] or {}
+                  formatReplacements[base][formatPrefix] = formatReplacements[base][formatPrefix] or {}
+                  formatReplacements[base][formatPrefix][replacement.oldSymbol] = {
+                    formatBasePath = formatBasePath,
+                    newSymbol = replacement.symbol
+                  }
+                end
+              end
             end
           end
         end
+      end
+      handleOneText(propertyPath, true)
+      if whisperDest then
+        handleOneText(whisperDest, false)
       end
     end
 
@@ -513,16 +536,21 @@ do
             for oldSymbol, replacementData in pairs(formatPrefixData) do
               local symbolStart = formatPrefix:len() + 1
               if key:sub(symbolStart, symbolStart + #oldSymbol) == oldSymbol .. "_" then
-                local path = CopyTable(replacementData.formatBasePath)
-                tinsert(path, formatPrefix .. replacementData.newSymbol .. key:sub(symbolStart + #oldSymbol))
-                tinsert(records, {
-                  actionType = "set",
-                  uid = data.uid,
-                  path = path,
-                  payload = value
-                })
+                -- Handle case where deleting a trigger would move %2.p to %p, but we don't want to
+                -- overwrite %p's format settings
+                local dontOverwrite = keptSymbols[base] and keptSymbols[base][formatPrefix .. replacementData.newSymbol]
+                if not dontOverwrite then
+                  local path = CopyTable(replacementData.formatBasePath)
+                  tinsert(path, formatPrefix .. replacementData.newSymbol .. key:sub(symbolStart + #oldSymbol))
+                  tinsert(records, {
+                    actionType = "set",
+                    uid = data.uid,
+                    path = path,
+                    payload = value
+                  })
 
-                pathSet[table.concat(path, ".")] = true
+                  pathSet[table.concat(path, ".")] = true
+                end
 
                 local oldPath = CopyTable(replacementData.formatBasePath)
                 tinsert(oldPath, key)
@@ -558,12 +586,15 @@ do
                                endPos = symbol.endPos,
                                symbol = sym,
                                oldSymbol = symbol.symbol})
+        return true
       elseif trigger and trigger > triggernum then
         tinsert(replacements, {startPos = symbol.startPos,
                                endPos = symbol.endPos,
                                symbol = tostring(trigger - 1) .. "." .. sym,
                                oldSymbol = symbol.symbol})
+        return true
       end
+      return false
     end)
   end
 
@@ -577,7 +608,9 @@ do
                               endPos = symbol.endPos,
                               symbol = tostring(trigger + 1) .. "." .. sym,
                               oldSymbol = symbol.symbol})
+        return true
       end
+      return false
     end)
   end
 
@@ -591,14 +624,84 @@ do
                               endPos = symbol.endPos,
                               symbol = tostring(trigger + 1) .. "." .. sym,
                               oldSymbol = symbol.symbol})
+        return true
       elseif trigger and trigger == triggernum + 1 then
         tinsert(replacements, {startPos = symbol.startPos,
                               endPos = symbol.endPos,
                               symbol = tostring(triggernum) .. "." .. sym,
                               oldSymbol = symbol.symbol})
+        return true
       end
+      return false
     end)
   end
+end
+
+local function ChangeIconSourceForTriggerDown(records, data, triggernum)
+  local createRecord = function(iconSource, path)
+    if iconSource == triggernum then
+      local payload = triggernum + 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    elseif iconSource == triggernum + 1 then
+      local payload = triggernum
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    end
+  end
+
+  local matcher = OptionsPrivate.Private.MatcherForIconSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
+end
+
+local function ChangeIconSourceForDeleteTrigger(records, data, triggernum)
+  local createRecord = function(iconSource, path)
+    if iconSource == triggernum then
+      local payload = -1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    elseif iconSource and iconSource > triggernum then
+      local payload = iconSource - 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    end
+  end
+
+  local matcher = OptionsPrivate.Private.MatcherForIconSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
+end
+
+local function ChangeIconSourceForDuplicateTrigger(records, data, triggernum)
+  local createRecord = function(iconSource, path)
+    if iconSource and iconSource > triggernum then
+      local payload = iconSource + 1
+      tinsert(records, {
+        uid = data.uid,
+        actionType = "set",
+        path = CopyTable(path),
+        payload = payload
+      })
+    end
+  end
+
+  local matcher = OptionsPrivate.Private.MatcherForIconSource()
+  OptionsPrivate.Private.TreeMatcher.evaluate(data, {}, matcher, createRecord)
 end
 
 ---@type fun(data: auraData, i: number): boolean
@@ -618,6 +721,7 @@ local function moveTriggerDownImpl(data, i)
   ChangeProgressSourceForTriggerDown(records, data, i)
   ChangeTriggerModeForTriggerDown(records, data, i)
   ChangeTextReplacementForTriggerDown(records, data, i)
+  ChangeIconSourceForTriggerDown(records, data, i)
 
   tinsert(records, {
     actionType = "collapseMoveDown",
@@ -665,8 +769,8 @@ end
 local function ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
   local createRecord = function(check, path)
     if check[1] == triggernum then
-      local payload = CopyTable(check)
-      payload[1] = nil
+      -- Automatic is a different index in regions vs subRegions
+      local payload = {path[1] == "subRegions" and -2 or -1, ""}
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
@@ -792,6 +896,7 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
       ChangeProgressSourceForDuplicateTrigger(records, data, triggernum)
       ChangeTriggerModeForDuplicateTrigger(records, data, triggernum)
       ChangeTextReplacementForDuplicateTrigger(records, data, triggernum)
+      ChangeIconSourceForDuplicateTrigger(records, data, triggernum)
 
       local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "trigger", {triggernum})
       tinsert(records, {
@@ -836,6 +941,7 @@ function OptionsPrivate.AddTriggerMetaFunctions(options, data, triggernum)
         ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
         ChangeTriggerModeForDeleteTrigger(records, data, triggernum)
         ChangeTextReplacementForDeleteTrigger(records, data, triggernum)
+        ChangeIconSourceForDeleteTrigger(records, data, triggernum)
 
         tinsert(records, {
           actionType = "collapseRemove",

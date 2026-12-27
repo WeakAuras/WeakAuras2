@@ -251,6 +251,9 @@ local function singleTest(arg, trigger, name, value, operator, use_exact)
   elseif(arg.type == "toggle") then
     return TestForToggle(trigger, arg);
   elseif (arg.type == "spell" or arg.type == "item") then
+    if value == "" and not arg.required and not arg.noValidation then
+      return nil
+    end
     if arg.test then
       if arg.showExactOption then
         return "("..arg.test:format(value, tostring(use_exact) or "false") ..")";
@@ -3589,7 +3592,7 @@ do
       Private.InitCooldownReady();
     end
 
-    if not id or id == 0 then return end
+    if not id or id == 0 or id == "" then return end
 
     if not(items[id]) then
       items[id] = true;
@@ -4756,11 +4759,11 @@ function GenericTrigger.SetToolTip(trigger, state)
 
   local prototype = GenericTrigger.GetPrototype(trigger)
   if prototype then
-    if prototype.hasSpellID then
-      GameTooltip:SetSpellByID(trigger.spellName or 0);
+    if prototype.hasSpellID and trigger.spellName and trigger.spellName ~= 0 and trigger.spellName ~= "" then
+      GameTooltip:SetSpellByID(trigger.spellName)
       return true
-    elseif prototype.hasItemID then
-      GameTooltip:SetHyperlink("item:"..(trigger.itemName or 0)..":0:0:0:0:0:0:0")
+    elseif prototype.hasItemID and trigger.itemName and trigger.itemName ~= 0 and trigger.itemName ~= "" then
+      GameTooltip:SetHyperlink("item:"..(trigger.itemName)..":0:0:0:0:0:0:0")
       return true
     end
   end

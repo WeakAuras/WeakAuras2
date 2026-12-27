@@ -544,7 +544,9 @@ local function GetGenericTriggerOptions(data, triggernum)
         return trigger.subeventPrefix or ""
       end,
       set = function(info, v)
-        OptionsPrivate.Private.TimeMachine:Append({
+        --- @type actionRecord[]
+        local records = {}
+        tinsert(records, {
           actionType = "set",
           uid = data.uid,
           path = {"triggers", triggernum, "trigger", "subeventPrefix"},
@@ -552,13 +554,14 @@ local function GetGenericTriggerOptions(data, triggernum)
         })
 
         if not OptionsPrivate.Private.subevent_actual_prefix_types[v] then
-          OptionsPrivate.Private.TimeMachine:Append({
-          actionType = "set",
-          uid = data.uid,
-          path = {"triggers", triggernum, "trigger", "subeventSuffix"},
-          payload = ""
-        })
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", "subeventSuffix"},
+            payload = ""
+          })
         end
+        OptionsPrivate.Private.TimeMachine:AppendMany(records)
       end
     },
     subeventSuffix = {

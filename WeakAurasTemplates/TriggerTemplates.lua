@@ -2,6 +2,58 @@
 
 local AddonName, TemplatePrivate = ...
 
+---@alias templateItemType
+---| "ability"
+---| "buff"
+---| "debuff"
+---| "item"
+---| "totem"
+---| "health"
+---| "power"
+---| "cast"
+---| "weaponenchant"
+
+---@class templateItem
+---@field type templateItemType? nil if the item has its own triggers
+---@field triggers triggerUntriggerData[]? ready-made triggers, used instead of createTriggers
+---@field spell number? spell id, or item id for type "item"
+---@field unit string?
+---@field title string? set by handleItem if the item has a spell
+---@field description string?
+---@field icon string|number|nil
+---@field load table? filled by handleItem and addLoadCondition
+--- Aura
+---@field buffId number? aura id, if different from spell
+---@field spellIds number[]? replaces buffId/spell
+---@field exactSpellId boolean?
+---@field forceOwnOnly boolean? use ownOnly instead of true
+---@field ownOnly boolean?
+---@field progressSource string?
+---@field maxProgress string?
+--- Ability, each enables further sub types
+---@field buff boolean?
+---@field debuff boolean?
+---@field charges boolean?
+---@field duration number?
+---@field overlayGlow boolean?
+---@field queued boolean?
+---@field requiresTarget boolean?
+---@field totem boolean?
+---@field usable boolean? also set by handleItem if form is set
+--- Other types
+---@field totemNumber number?
+---@field powertype number?
+---@field enchant string|number|nil
+---@field weapon string?
+--- Only read by handleItem
+---@field talent number|number[]|nil
+---@field form number|number[]|nil
+---@field known boolean? Classic Era only
+---@field overideTitle string?
+---@field titlePrefix string?
+---@field titleSuffix string?
+---@field titleItemPrefix number? item id
+
 local AceGUI = LibStub("AceGUI-3.0");
 local floor, ceil, tinsert = floor, ceil, tinsert;
 local CreateFrame, UnitClass, UnitRace = CreateFrame, UnitClass, UnitRace;
@@ -305,21 +357,29 @@ local function createBuffTrigger(triggers, position, item, buffShowOn, isBuff, d
   end
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createDurationTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
       type = WeakAuras.GetTriggerCategoryFor("Combat Log"),
       event = "Combat Log",
+      subeventPrefix = "SPELL",
       subeventSuffix = "_CAST_SUCCESS",
       use_sourceUnit = true,
       sourceUnit = item.unit or "player",
       use_spellId = true,
       spellId = tostring(item.spell),
       duration = tostring(item.duration),
-    }
+    },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createTotemTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
@@ -327,7 +387,8 @@ local function createTotemTrigger(triggers, position, item)
       event = "Totem",
       use_totemName = item.totemNumber == nil,
       totemName = TemplatePrivate.Private.ExecEnv.GetSpellInfo(item.spell),
-    }
+    },
+    untrigger = {}
   };
   if (item.totemNumber) then
     triggers[position].trigger.use_totemType = true;
@@ -335,6 +396,9 @@ local function createTotemTrigger(triggers, position, item)
   end
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createPowerTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
@@ -346,9 +410,13 @@ local function createPowerTrigger(triggers, position, item)
       use_showCost = true,
       powertype = item.powertype,
     },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createHealthTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
@@ -360,9 +428,13 @@ local function createHealthTrigger(triggers, position, item)
       use_showAbsorb = true,
       use_showIncomingHeal = true,
     },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createCastTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
@@ -371,9 +443,13 @@ local function createCastTrigger(triggers, position, item)
       use_unit = true,
       unit = item.unit or "player",
     },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createAbilityTrigger(triggers, position, item, genericShowOn)
   triggers[position] = {
     trigger = {
@@ -384,7 +460,8 @@ local function createAbilityTrigger(triggers, position, item, genericShowOn)
       genericShowOn = genericShowOn,
       use_exact_spellName = item.exactSpellId,
       track = "auto"
-    }
+    },
+    untrigger = {}
   };
   if genericShowOn == "showOnReady" then
     triggers[position].trigger.use_track = true
@@ -392,6 +469,9 @@ local function createAbilityTrigger(triggers, position, item, genericShowOn)
   end
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createItemTrigger(triggers, position, item, genericShowOn)
   triggers[position] = {
     trigger = {
@@ -400,20 +480,28 @@ local function createItemTrigger(triggers, position, item, genericShowOn)
       use_genericShowOn = true,
       genericShowOn = genericShowOn,
       itemName = item.spell,
-    }
+    },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createOverlayGlowTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
       type = WeakAuras.GetTriggerCategoryFor("Spell Activation Overlay"),
       event = "Spell Activation Overlay",
       spellName = item.spell,
-    }
+    },
+    untrigger = {}
   };
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createWeaponEnchantTrigger(triggers, position, item, showOn)
   triggers[position] = {
     trigger = {
@@ -423,25 +511,34 @@ local function createWeaponEnchantTrigger(triggers, position, item, showOn)
       enchant = tostring(item.enchant),
       weapon = item.weapon,
       showOn = showOn
-    }
+    },
+    untrigger = {}
   }
 end
 
+---@param triggers triggerUntriggerData[]
+---@param position number
+---@param item templateItem
 local function createQueuedActionTrigger(triggers, position, item)
   triggers[position] = {
     trigger = {
       type = WeakAuras.GetTriggerCategoryFor("Queued Action"),
       event = "Queued Action",
       spellName = item.spell
-    }
+    },
+    untrigger = {}
   }
 end
 
+---@param triggers triggerUntriggerData[]
+---@param item templateItem
 local function createAbilityAndQueuedActionTrigger(triggers, item)
   createAbilityTrigger(triggers, 1, item, "showAlways");
   createQueuedActionTrigger(triggers, 2, item);
 end
 
+---@param triggers triggerUntriggerData[]
+---@param item templateItem
 local function createAbilityAndDurationTrigger(triggers, item)
   createDurationTrigger(triggers, 1, item);
   createAbilityTrigger(triggers, 2, item, "showAlways");
@@ -457,6 +554,8 @@ local function createAbilityAndDebuffTrigger(triggers, item, data)
   createAbilityTrigger(triggers, 2, item, "showAlways");
 end
 
+---@param triggers triggerUntriggerData[]
+---@param item templateItem
 local function createAbilityAndOverlayGlowTrigger(triggers, item)
   createAbilityTrigger(triggers, 1, item, "showAlways");
   createOverlayGlowTrigger(triggers, 2, item);
@@ -1325,10 +1424,6 @@ function WeakAuras.CreateTemplateView(Private, frame)
         data.triggers[i].untrigger = CopyTable(v.untrigger);
       end
     end
-    if (#data.triggers > 1) then -- Multiple triggers
-      data.triggers.disjunctive = "any";
-      data.triggers.activeTriggerMode = -10;
-    end
   end
 
   local function addTrigger(data, item, subType)
@@ -1628,7 +1723,7 @@ function WeakAuras.CreateTemplateView(Private, frame)
     replaceButton:SetFullWidth(true);
     replaceButton:SetClick(function()
       replaceTriggers(newView.data, newView.chosenItem, newView.chosenSubType);
-      for _,v in pairs({"class", "spec", "talent", "herotalent", "pvptalent", "race", "covenant"}) do
+      for _,v in pairs({"class", "spec", "talent", "herotalent", "pvptalent", "race"}) do
         newView.data.load[v] = nil;
         newView.data.load["use_"..v] = nil;
       end

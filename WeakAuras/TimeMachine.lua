@@ -95,11 +95,12 @@ local function findFirstNonTable(data, path)
 end
 
 ---@param value any
----@param count number
+---@param path key[]
+---@param i number index of the last key that is not wrapped
 ---@return any
-local function wrapValue(value, count)
-  if count > 0 then
-    return wrapValue({value}, count - 1)
+local function wrapValue(value, path, i)
+  for j = #path, i + 1, -1 do
+    value = {[path[j]] = value}
   end
   return value
 end
@@ -148,7 +149,7 @@ end, 3, true)
 -- Special Effect added on specifc changes for SortDisplayButtons
 TimeMachine:RegisterEffect("sortDisplayButtons", function()
   if WeakAuras.IsOptionsOpen() then
-    WeakAuras.SortDisplayButtons(nil, true)
+    Private.callbacks:Fire("SortDisplayButtons")
   end
 end, 4, true, true)
 
@@ -189,8 +190,8 @@ TimeMachine:RegisterAction("set",
     tbl[key] = value
   end,
   function(data, path)
-    local tbl, key = resolveKey(data, path)
-    return 'set', path, copy(tbl, key)
+    local tbl, i = findFirstNonTable(data, path)
+    return 'set', {unpack(path, 1, i)}, copy(tbl, path[i])
   end,
   {"add", "options_cu"}
 )
@@ -198,7 +199,7 @@ TimeMachine:RegisterAction("set",
 TimeMachine:RegisterAction("setForceTables",
   function(data, path, value)
     local tbl, i = findFirstNonTable(data, path)
-    value = wrapValue(value, #path - i)
+    value = wrapValue(value, path, i)
     tbl[path[i]] = value
   end,
   function(data, path)
@@ -261,7 +262,7 @@ TimeMachine:RegisterAction("removeForceTables",
   function(data, path, payload)
     local tbl, i = findFirstNonTable(data, path)
     if i ~= #path or type(tbl[path[i]]) ~= "table" then
-      payload = wrapValue({}, #path - i)
+      payload = wrapValue({}, path, i)
       tbl[path[i]] = payload
     else
       local tbl, key = resolveKey(data, path)

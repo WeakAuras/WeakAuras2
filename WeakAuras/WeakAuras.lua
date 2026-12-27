@@ -783,6 +783,9 @@ local function singleTest(arg, trigger, use, name, value, operator, use_exact, c
       end
     end
   elseif (arg.type == "spell") then
+    if not number then
+      return nil
+    end
     if arg.showExactOption then
       return "("..arg.test:format(value, tostring(use_exact) or "false") ..")";
     else
@@ -3631,7 +3634,7 @@ function Private.HandleChatAction(message_type, message, message_dest, message_d
   elseif(message_type == "WHISPER") then
     if(message_dest) then
       if (message_dest:find('%%')) then
-        message_dest = Private.ReplacePlaceHolders(message_dest, region, customCache, useHiddenStates, formatters);
+        message_dest = Private.ReplacePlaceHolders(message_dest, region, customCache, useHiddenStates, {})
       end
       if message_dest_isunit == true then
         message_dest = GetUnitName(message_dest, true)
@@ -4116,6 +4119,7 @@ do
   local progressSourceMatcher =
          {tm.either({tm.literal("progressSource")},
                     {tm.literal("subRegions"), tm.any(), tm.literal("progressSource")},
+                    {tm.literal("subRegions"), tm.any(), tm.literal("progressSources"), tm.any()},
                     {tm.literal("conditions"), tm.any(), tm.literal("changes"), tm.any(), tm.assert(isProgressSource), tm.literal("value")}
                    )}
 
@@ -4163,6 +4167,31 @@ do
 
   function Private.MatcherForEachText()
     return textMatcher
+  end
+
+  --- @param data auraData
+  --- @return boolean
+  local regionHasIconSource = function(data)
+    return data.regionType == "icon" or data.regionType == "aurabar"
+  end
+
+  --- @param data conditionChange
+  local function isIconSourceChange(data)
+    if not data.property then
+      return false
+    end
+    return data.property == "iconSource"
+  end
+
+  local iconSourceMatcher = {
+    tm.assert(regionHasIconSource),
+    tm.either({tm.literal("iconSource")},
+              {tm.literal("conditions"), tm.any(), tm.literal("changes"), tm.any(), tm.assert(isIconSourceChange), tm.literal("value")}
+      )
+  }
+
+  function Private.MatcherForIconSource()
+    return iconSourceMatcher
   end
 end
 
@@ -6726,6 +6755,7 @@ end
 -- Helper function to make the templates not care, how the generic triggers
 -- are categorized
 ---@private
+---@return triggerTypes
 function WeakAuras.GetTriggerCategoryFor(triggerType)
   local prototype = Private.event_prototypes[triggerType]
   return prototype and prototype.type

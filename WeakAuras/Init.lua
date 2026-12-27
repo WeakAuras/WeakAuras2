@@ -163,8 +163,8 @@ Private.frames = {}
 
 
 --- @class triggerData -- Each trigger
---- @field buffShowOn string
---- @field debuffType string
+--- @field buffShowOn string?
+--- @field debuffType string?
 --- @field essence number?
 --- @field event string|nil
 --- @field instance_size table|nil
@@ -182,6 +182,8 @@ Private.frames = {}
 --- @field use_alwaystrue boolean|nil
 --- @field use_ignoreoverride boolean|nil
 --- @field use_showOn boolean|nil
+
+--- @class untriggerData
 
 ---@class prototypeDataArgs
 ---@field name string
@@ -211,7 +213,7 @@ Private.frames = {}
 
 --- @class triggerUntriggerData
 --- @field trigger triggerData
---- @field untrigger triggerData
+--- @field untrigger untriggerData
 
 --- @class conditionCheck
 --- @field variable string
