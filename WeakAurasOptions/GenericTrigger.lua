@@ -321,14 +321,22 @@ local function GetCustomTriggerOptions(data, triggernum)
     }
   };
 
+  local function AddCodeOption(name, prefix, url, order, isHidden, path, options)
+    local function hiddenFunc(data)
+      local triggerData = data.triggers[triggernum]
+      return not triggerData or isHidden(triggerData.trigger)
+    end
+    OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, name, prefix, url, order, hiddenFunc,
+                                                          path, false, options)
+  end
 
-  local function hideCustomTrigger()
+  local function hideCustomTrigger(trigger)
     return not (trigger.type == "custom")
   end
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Trigger"], "custom_trigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-trigger",
-                          10, hideCustomTrigger, appendToTriggerPath("custom"), false, {multipath = false});
+  AddCodeOption(L["Custom Trigger"], "custom_trigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-trigger",
+                10, hideCustomTrigger, appendToTriggerPath("custom"));
 
-  local function hideCustomVariables()
+  local function hideCustomVariables(trigger)
     return not (trigger.type == "custom" and trigger.custom_type == "stateupdate");
   end
 
@@ -385,35 +393,35 @@ local function GetCustomTriggerOptions(data, triggernum)
     end
   end
 
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Variables"], "custom_variables", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-variables",
-                          11, hideCustomVariables, appendToTriggerPath("customVariables"), false,
-                          {multipath = false, validator = validateCustomVariables });
+  AddCodeOption(L["Custom Variables"], "custom_variables", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-variables",
+                11, hideCustomVariables, appendToTriggerPath("customVariables"),
+                { validator = validateCustomVariables });
 
-  local function hideCustomUntrigger()
+  local function hideCustomUntrigger(trigger)
     return not (trigger.type == "custom"
       and (trigger.custom_type == "status" or (trigger.custom_type == "event" and trigger.custom_hide == "custom")))
   end
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Custom Untrigger"], "custom_untrigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-untrigger",
-                          14, hideCustomUntrigger, appendToUntriggerPath("custom"), false, {multipath = false});
+  AddCodeOption(L["Custom Untrigger"], "custom_untrigger", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-untrigger",
+                14, hideCustomUntrigger, appendToUntriggerPath("custom"));
 
-  local function hideCustomDuration()
+  local function hideCustomDuration(trigger)
     return not (trigger.type == "custom"
       and (trigger.custom_type == "status"
            or (trigger.custom_type == "event" and (trigger.custom_hide == "custom" or trigger.dynamicDuration))))
   end
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Duration Info"], "custom_duration", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#duration-info",
-                          16, hideCustomDuration, appendToTriggerPath("customDuration"), false, { multipath = false});
+  AddCodeOption(L["Duration Info"], "custom_duration", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#duration-info",
+                16, hideCustomDuration, appendToTriggerPath("customDuration"));
 
-  local function hideIfTriggerStateUpdate()
+  local function hideIfTriggerStateUpdate(trigger)
     return not (trigger.type == "custom" and trigger.custom_type ~= "stateupdate")
   end
 
   for i = 1, 7 do
-    local function hideOverlay()
+    local function hideOverlay(trigger)
       if (trigger["customOverlay" .. i] == nil) then
         return true;
       end
-      return hideIfTriggerStateUpdate();
+      return hideIfTriggerStateUpdate(trigger);
     end
 
     local function removeOverlay()
@@ -461,28 +469,24 @@ local function GetCustomTriggerOptions(data, triggernum)
       }
     }
 
-    OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, string.format(L["Overlay %s Info"], i), "custom_overlay" .. i,
-                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#overlay-info",
-                          17 + i / 10, hideOverlay, appendToTriggerPath("customOverlay" .. i), false,
-                          { multipath = false, extraFunctions = extraFunctions});
+    AddCodeOption(string.format(L["Overlay %s Info"], i), "custom_overlay" .. i,
+                  "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#overlay-info",
+                  17 + i / 10, hideOverlay, appendToTriggerPath("customOverlay" .. i),
+                  { extraFunctions = extraFunctions});
   end
 
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Name Info"], "custom_name",
-                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#name-info",
-                          18, hideIfTriggerStateUpdate, appendToTriggerPath("customName"), false,
-                          { multipath = false});
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Icon Info"], "custom_icon",
-                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#icon-info",
-                          20, hideIfTriggerStateUpdate, appendToTriggerPath("customIcon"), false,
-                          { multipath = false});
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Texture Info"], "custom_texture",
-                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#texture-info",
-                          22, hideIfTriggerStateUpdate, appendToTriggerPath("customTexture"), false,
-                          { multipath = false});
-  OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(customOptions, data, L["Stack Info"], "custom_stacks",
-                          "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#stack-info",
-                          23, hideIfTriggerStateUpdate, appendToTriggerPath("customStacks"), false,
-                          { multipath = false});
+  AddCodeOption(L["Name Info"], "custom_name",
+                "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#name-info",
+                18, hideIfTriggerStateUpdate, appendToTriggerPath("customName"));
+  AddCodeOption(L["Icon Info"], "custom_icon",
+                "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#icon-info",
+                20, hideIfTriggerStateUpdate, appendToTriggerPath("customIcon"));
+  AddCodeOption(L["Texture Info"], "custom_texture",
+                "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#texture-info",
+                22, hideIfTriggerStateUpdate, appendToTriggerPath("customTexture"));
+  AddCodeOption(L["Stack Info"], "custom_stacks",
+                "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#stack-info",
+                23, hideIfTriggerStateUpdate, appendToTriggerPath("customStacks"));
 
   return customOptions;
 end

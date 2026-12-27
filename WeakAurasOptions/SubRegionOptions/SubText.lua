@@ -497,7 +497,7 @@ local function createOptions(parentData, data, index, subIndex)
     }
   }
 
-  local function hideCustomTextOption()
+  local function hideCustomTextOption(parentData)
     if not parentData.subRegions then
       return true
     end
@@ -529,11 +529,11 @@ local function createOptions(parentData, data, index, subIndex)
 
   local commonTextOptions = {
     __title = L["Common Text"],
-    __hidden = function() return hideCustomTextOption() end,
+    __hidden = function() return hideCustomTextOption(parentData) end,
     text_customTextUpdate = {
       type = "select",
       width = WeakAuras.doubleWidth,
-      hidden = hideCustomTextOption,
+      hidden = function() return hideCustomTextOption(parentData) end,
       name = L["Update Custom Text On..."],
       values = OptionsPrivate.Private.text_check_types,
       order = 3,
@@ -565,7 +565,7 @@ local function createOptions(parentData, data, index, subIndex)
         WeakAuras.ClearAndUpdateOptions(parentData.id)
       end,
       hidden = function()
-        return hideCustomTextOption() or (parentData.customTextUpdate ~= "update")
+        return hideCustomTextOption(parentData) or (parentData.customTextUpdate ~= "update")
       end
     }
   }

@@ -93,7 +93,7 @@ local function GetGlobalOptions(data)
     }
   }
 
-  local function hideTriggerCombiner()
+  local function hideTriggerCombiner(data)
     return not (data.triggers.disjunctive == "custom")
   end
   OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(globalTriggerOptions, data, L["Custom"], "custom_trigger_combination", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-activation",

@@ -1295,14 +1295,14 @@ end
 
 local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, group)
   local metaOrder = 99
-  local function IsParentDynamicGroup()
+  local function IsParentDynamicGroup(data)
     if data.parent then
       local parentData = WeakAuras.GetData(data.parent)
       return parentData and parentData.regionType == "dynamicgroup"
     end
   end
 
-  local function IsGroupByFrame()
+  local function IsGroupByFrame(data)
     return data.regionType == "dynamicgroup" and data.useAnchorPerUnit
   end
 
@@ -1341,7 +1341,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Anchored To"],
       order = 70,
       hidden = function()
-        return IsParentDynamicGroup() or IsGroupByFrame()
+        return IsParentDynamicGroup(data) or IsGroupByFrame(data)
       end,
       values = (data.regionType == "group" or data.regionType == "dynamicgroup")
                 and OptionsPrivate.Private.anchor_frame_types_group
@@ -1361,7 +1361,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
         return data.anchorFrameParent or data.anchorFrameParent == nil;
       end,
       hidden = function()
-        return not IsGroupByFrame() and (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsParentDynamicGroup());
+        return not IsGroupByFrame(data) and (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsParentDynamicGroup(data));
       end,
     },
     anchorFrameSpaceOne = {
@@ -1371,7 +1371,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 72,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return IsParentDynamicGroup() or not (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsGroupByFrame())
+        return IsParentDynamicGroup(data) or not (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsGroupByFrame(data))
       end,
     },
     -- Input field to select frame to anchor on
@@ -1381,7 +1381,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Frame"],
       order = 73,
       hidden = function()
-        if (IsParentDynamicGroup() or IsGroupByFrame()) then
+        if (IsParentDynamicGroup(data) or IsGroupByFrame(data)) then
           return true;
         end
         return not (data.anchorFrameType == "SELECTFRAME")
@@ -1394,7 +1394,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Choose"],
       order = 74,
       hidden = function()
-        if (IsParentDynamicGroup() or IsGroupByFrame()) then
+        if (IsParentDynamicGroup(data) or IsGroupByFrame(data)) then
           return true;
         end
         return not (data.anchorFrameType == "SELECTFRAME")
@@ -1408,7 +1408,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       width = WeakAuras.normalWidth,
       name = L["Anchor"],
       order = 75,
-      hidden = IsParentDynamicGroup,
+      hidden = function() return IsParentDynamicGroup(data) end,
       values = OptionsPrivate.Private.point_types,
       disabled = disableSelfPoint,
       control = "WeakAurasAnchorButtons",
@@ -1428,10 +1428,10 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 76,
       hidden = function()
         if (data.parent) then
-          if IsGroupByFrame() then
+          if IsGroupByFrame(data) then
             return false
           end
-          if IsParentDynamicGroup() then
+          if IsParentDynamicGroup(data) then
             return true
           end
           return data.anchorFrameType == "SCREEN" or data.anchorFrameType == "MOUSE";
@@ -1448,14 +1448,14 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["To Group's"],
       order = 77,
       hidden = function()
-        if IsGroupByFrame() then
+        if IsGroupByFrame(data) then
           return true
         end
         if (data.anchorFrameType ~= "SCREEN") then
           return true;
         end
         if (data.parent) then
-          return IsParentDynamicGroup();
+          return IsParentDynamicGroup(data);
         end
         return true;
       end,
@@ -1471,7 +1471,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 78,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return not (data.anchorFrameType == "MOUSE") or IsParentDynamicGroup();
+        return not (data.anchorFrameType == "MOUSE") or IsParentDynamicGroup(data);
       end
     },
     xOffset = {
@@ -1528,14 +1528,14 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 82,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return not (data.anchorFrameType ~= "SCREEN" or data.anchorFrameType ~= "UIPARENT" or IsParentDynamicGroup());
+        return not (data.anchorFrameType ~= "SCREEN" or data.anchorFrameType ~= "UIPARENT" or IsParentDynamicGroup(data));
       end
     },
   };
 
   OptionsPrivate.commonOptions.AddCodeOption(positionOptions, data, L["Custom Anchor"], "custom_anchor",
                       "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-anchor-function",
-                      71.5, function() return not(data.anchorFrameType == "CUSTOM" and not IsParentDynamicGroup() and not IsGroupByFrame()) end,
+                      71.5, function(data) return not(data.anchorFrameType == "CUSTOM" and not IsParentDynamicGroup(data) and not IsGroupByFrame(data)) end,
                       {"customAnchor"}, false, { setOnParent = group })
   return positionOptions;
 end
@@ -1960,14 +1960,30 @@ local function GetCustomCode(data, path)
   return data;
 end
 
+--- Opens the text editor for all picked auras for which the option isn't hidden
+local function OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, timeMachine)
+  local pickedData = OptionsPrivate.GetPickedDisplay()
+  local paths = {}
+  if options.setOnParent then
+    paths[pickedData.id] = path
+  else
+    for child in OptionsPrivate.Private.TraverseLeafsOrAura(pickedData) do
+      if not hiddenFunc(child) then
+        paths[child.id] = path
+      end
+    end
+  end
+  OptionsPrivate.OpenTextEditor(pickedData, paths, encloseInFunction, options.reloadOptions, options.setOnParent,
+                                url, options.validator, timeMachine)
+end
+
 local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hiddenFunc, path, encloseInFunction, options)
   options = options and CopyTable(options) or {}
   options.extraFunctions = options.extraFunctions or {};
   tinsert(options.extraFunctions, 1, {
     buttonLabel = L["Expand"],
     func = function()
-      OptionsPrivate.OpenTextEditor(OptionsPrivate.GetPickedDisplay(), path, encloseInFunction, options.multipath,
-                                    false, options.setOnParent, url, options.validator, true)
+      OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, true)
     end
   });
 
@@ -1977,7 +1993,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
     name = name,
     order = order,
     multiline = true,
-    hidden = hiddenFunc,
+    hidden = function() return hiddenFunc(data) end,
     control = "WeakAurasMultiLineEditBox",
     arg = {
       extraFunctions = options.extraFunctions,
@@ -1998,7 +2014,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
   args[prefix .. "_customError"] = {
     type = "description",
     name = function()
-      if hiddenFunc() then
+      if hiddenFunc(data) then
         return "";
       end
 
@@ -2026,7 +2042,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
     width = WeakAuras.doubleWidth,
     order = order + 0.002,
     hidden = function()
-      if (hiddenFunc()) then
+      if (hiddenFunc(data)) then
         return true;
       end
 
@@ -2063,8 +2079,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
   tinsert(options.extraFunctions, 1, {
     buttonLabel = L["Expand"],
     func = function()
-      OptionsPrivate.OpenTextEditor(OptionsPrivate.GetPickedDisplay(), path, encloseInFunction, options.multipath,
-                                    options.reloadOptions, options.setOnParent, url, options.validator)
+      OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, false)
     end
   });
 
@@ -2074,7 +2089,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
     name = name,
     order = order,
     multiline = true,
-    hidden = hiddenFunc,
+    hidden = function() return hiddenFunc(data) end,
     control = "WeakAurasMultiLineEditBox",
     arg = {
       extraFunctions = options.extraFunctions,
@@ -2101,7 +2116,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
   args[prefix .. "_customError"] = {
     type = "description",
     name = function()
-      if hiddenFunc() then
+      if hiddenFunc(data) then
         return "";
       end
 
@@ -2129,7 +2144,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
     width = WeakAuras.doubleWidth,
     order = order + 0.002,
     hidden = function()
-      if (hiddenFunc()) then
+      if (hiddenFunc(data)) then
         return true;
       end
 

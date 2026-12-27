@@ -17,7 +17,14 @@ end
 local dynamicTextInputs = {}
 
 local function createOptions(id, data)
-  local function hideCustomTextOption()
+  local function hideCustomTextOption(data)
+    -- On multi-selection, this can get called by the open text editor path,
+    -- which checks which auras should be affected by it.
+    -- That's why we check for the regionType here...
+    if data.regionType ~= "text" then
+      return true
+    end
+
     if OptionsPrivate.Private.ContainsCustomPlaceHolder(data.displayText) then
       return false
     end
@@ -85,7 +92,7 @@ local function createOptions(id, data)
     customTextUpdate = {
       type = "select",
       width = WeakAuras.doubleWidth,
-      hidden = hideCustomTextOption,
+      hidden = function() return hideCustomTextOption(data) end,
       name = L["Update Custom Text On..."],
       values = OptionsPrivate.Private.text_check_types,
       order = 36
@@ -111,7 +118,7 @@ local function createOptions(id, data)
         WeakAuras.ClearAndUpdateOptions(data.id)
       end,
       hidden = function()
-        return hideCustomTextOption() or (data.customTextUpdate ~= "update")
+        return hideCustomTextOption(data) or (data.customTextUpdate ~= "update")
       end
     },
     -- code editor added below
