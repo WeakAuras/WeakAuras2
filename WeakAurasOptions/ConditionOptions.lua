@@ -2467,6 +2467,25 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
   };
   order = order + 1;
 
+  args["condition" .. i .. "copy"] = {
+    type = "execute",
+    name = L["Copy"],
+    order = order,
+    disabled = data.controlledChildren ~= nil,
+    func = function()
+      OptionsPrivate.clipboard = {
+        type = "condition",
+        data = CopyTable(conditions[i])
+      }
+    end,
+    width = 0.15,
+    image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\copy",
+    imageWidth = 24,
+    imageHeight = 24,
+    control = "WeakAurasIcon"
+  }
+  order = order + 1
+
   args["condition" .. i .. "duplicate"] = {
     type = "execute",
     name = L["Duplicate"],
@@ -2499,25 +2518,6 @@ local function addControlsForCondition(args, order, data, conditionVariable, tot
     control = "WeakAurasIcon"
   };
   order = order + 1;
-
-  args["condition" .. i .. "copy"] = {
-    type = "execute",
-    name = L["Copy"],
-    order = order,
-    disabled = data.controlledChildren ~= nil,
-    func = function()
-      OptionsPrivate.clipboard = {
-        type = "condition",
-        data = CopyTable(conditions[i])
-      }
-    end,
-    width = 0.15,
-    image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\copy",
-    imageWidth = 24,
-    imageHeight = 24,
-    control = "WeakAurasIcon"
-  }
-  order = order + 1
 
   args["condition" .. i .. "delete"] = {
     type = "execute",

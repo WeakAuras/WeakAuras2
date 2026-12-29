@@ -206,7 +206,7 @@ local function addCollapsibleHeader(options, key, input, order, isGroupTab)
       options[key .. "duplicateButton"] = {
         type = "execute",
         name = L["Duplicate"],
-        order = order + 0.5,
+        order = order + 0.55,
         width = 0.15,
         image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\duplicate",
         imageWidth = 24,
@@ -221,7 +221,7 @@ local function addCollapsibleHeader(options, key, input, order, isGroupTab)
       options[key .. "copyButton"] = {
         type = "execute",
         name = L["Copy"],
-        order = order + 0.55,
+        order = order + 0.5,
         width = 0.15,
         image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\copy",
         imageWidth = 24,

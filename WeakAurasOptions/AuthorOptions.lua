@@ -1388,18 +1388,6 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
     control = "WeakAurasIcon"
   }
 
-  args[prefix .. "duplicate"] = {
-    type = "execute",
-    width = 0.15,
-    name = L["Duplicate"],
-    order = order(),
-    func = duplicate(data, options, i),
-    image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\duplicate",
-    imageWidth = 24,
-    imageHeight = 24,
-    control = "WeakAurasIcon"
-  }
-
   args[prefix .. "copy"] = {
     type = "execute",
     width = 0.15,
@@ -1414,6 +1402,18 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
       }
     end,
     image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\copy",
+    imageWidth = 24,
+    imageHeight = 24,
+    control = "WeakAurasIcon"
+  }
+
+  args[prefix .. "duplicate"] = {
+    type = "execute",
+    width = 0.15,
+    name = L["Duplicate"],
+    order = order(),
+    func = duplicate(data, options, i),
+    image = "Interface\\AddOns\\WeakAuras\\Media\\Textures\\duplicate",
     imageWidth = 24,
     imageHeight = 24,
     control = "WeakAurasIcon"
