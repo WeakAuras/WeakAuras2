@@ -7543,7 +7543,7 @@ Private.event_prototypes = {
           end
 
           local _, totemName, startTime, duration, icon, modRate, spellId = GetTotemInfo(totemType);
-          active = (startTime and startTime ~= 0);
+          local active = (startTime and startTime ~= 0);
 
           if not Private.ExecEnv.CheckTotemName(totemName, triggerTotemName, triggerTotemPattern, triggerTotemPatternOperator) then
             active = false;
@@ -7614,7 +7614,7 @@ Private.event_prototypes = {
         else -- cloning, check all slots
           for i = 1, 5 do
             local _, totemName, startTime, duration, icon, modRate, spellId = GetTotemInfo(i);
-            active = (startTime and startTime ~= 0);
+            local active = (startTime and startTime ~= 0);
 
             if not Private.ExecEnv.CheckTotemName(totemName, triggerTotemName, triggerTotemPattern, triggerTotemPatternOperator)
               or not Private.ExecEnv.CheckTotemIcon(icon, triggerTotemIcon, triggerTotemIconOperator)
