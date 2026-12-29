@@ -7983,23 +7983,16 @@ Private.event_prototypes = {
         enable = function(trigger) return type(trigger.use_form) == "boolean" end
       },
     },
-    nameFunc = function(trigger)
-      local _, class = UnitClass("player");
-      local name
-      if(class == trigger.class) then
-        local form = GetShapeshiftForm();
-        if form > 0 then
-          local _, name = GetShapeshiftFormInfo(form);
-        else
-          name = "Humanoid";
-        end
-        return name;
-      else
-        local types = WeakAuras[class:lower().."_form_types"];
-        if(types) then
-          return types[GetShapeshiftForm()];
-        end
+    nameFunc = function()
+      local form = GetShapeshiftForm()
+      if not form then
+        return nil
       end
+      if form == 0 then
+        return L["Humanoid"]
+      end
+      local _, _, _, spellId = GetShapeshiftFormInfo(form)
+      return spellId and Private.ExecEnv.GetSpellName(spellId)
     end,
     iconFunc = function(trigger)
       local icon = "136116"
