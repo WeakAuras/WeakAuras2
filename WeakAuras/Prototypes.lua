@@ -6989,7 +6989,11 @@ Private.event_prototypes = {
       elseif (trigger.use_talent == false) then
         -- Multi selection
         if (trigger.talent and trigger.talent.multi) then
-          if WeakAuras.IsRetail() then
+          if WeakAuras.IsClassicOrCata() then
+            table.insert(ret, [[
+              active = false
+            ]])
+          elseif WeakAuras.IsRetail() then
             table.insert(ret, [[
               local index
               local rank = 0
@@ -7006,9 +7010,7 @@ Private.event_prototypes = {
               local column = index and ((index - 1) % MAX_NUM_TALENTS + 1)
               table.insert(ret, ([[
                 if (not active) then
-                  tier = %s
-                  column = %s
-                  local name, icon, _, _, rank = Private.ExecEnv.GetTalentInfo(tier, column)
+                  local name, icon, _, _, rank = Private.ExecEnv.GetTalentInfo(%s, %s)
                   if rank and rank > 0 then
                     active = true;
                     activeName = name;
