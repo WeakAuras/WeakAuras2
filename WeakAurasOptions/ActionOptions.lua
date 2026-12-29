@@ -1034,7 +1034,7 @@ function OptionsPrivate.GetActionOptions(data)
         type = "toggle",
         width = WeakAuras.normalWidth,
         name = L["Start Animation"],
-        order = 10.801,
+        order = 30.801,
         get = function()
           return data.actions.finish.glow_startAnim and true or false
         end,
@@ -1050,7 +1050,7 @@ function OptionsPrivate.GetActionOptions(data)
         control = "WeakAurasSpinBox",
         width = WeakAuras.normalWidth,
         name = L["Duration"],
-        order = 10.802,
+        order = 30.802,
         softMin = 0.01,
         softMax = 3,
         step = 0.05,
@@ -1357,7 +1357,7 @@ function OptionsPrivate.GetActionOptions(data)
   end
 
   OptionsPrivate.commonOptions.AddCodeOptionTimeMachine(action.args, data, L["Custom Code"], "finish", "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#on-hide",
-                          32, function(data) return not data.actions.finish.do_custom end, {"actions", "finish", "custom"}, true);
+                          33, function(data) return not data.actions.finish.do_custom end, {"actions", "finish", "custom"}, true);
 
   if data.controlledChildren then
     removeFuncs(action)
