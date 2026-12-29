@@ -2046,22 +2046,20 @@ if WeakAuras.IsCataOrMistsOrRetail() then
   local spec_frame = CreateFrame("Frame");
   spec_frame:RegisterEvent("PLAYER_LOGIN")
   spec_frame:SetScript("OnEvent", update_specs);
-else
+elseif WeakAuras.IsClassicEra() then
   for tab = 1, GetNumTalentTabs() do
     for num_talent = 1, GetNumTalents(tab) do
       local talentId = (tab - 1) * MAX_NUM_TALENTS + num_talent
       Private.talent_types[talentId] = L["Tab "]..tab.." - "..num_talent
     end
   end
-end
 
----@type table<number, string>
-Private.talent_extra_option_types = {
-    [0] = L["Talent Known"],
+  ---@type table<number, string>
+  Private.talent_extra_option_types = {
     [1] = L["Talent Selected"],
-    [2] = L["Talent |cFFFF0000Not|r Known"],
     [3] = L["Talent |cFFFF0000Not|r Selected"],
-}
+  }
+end
 
 -- GetTotemInfo() only works for the first 5 totems
 ---@type table<number, string>
@@ -4482,8 +4480,6 @@ if WeakAuras.IsClassicEra() then
   for slot = 20, 28 do
     Private.item_slot_types[slot] = nil
   end
-  Private.talent_extra_option_types[0] = nil
-  Private.talent_extra_option_types[2] = nil
 
   local reset_swing_spell_list = {
     1464, 8820, 11604, 11605, -- Slam
@@ -4504,8 +4500,6 @@ if WeakAuras.IsTBCOrWrathOrCata() then
   for slot = 20, 28 do
     Private.item_slot_types[slot] = nil
   end
-  Private.talent_extra_option_types[0] = nil
-  Private.talent_extra_option_types[2] = nil
 
   if WeakAuras.IsTBCOrWrath() then
     Private.faction_group.Neutral = nil
