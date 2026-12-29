@@ -3721,6 +3721,9 @@ Private.event_prototypes = {
         AddUnitEventForEvents(result, unit, "UNIT_FLAGS")
       end
 
+      if WeakAuras.IsCataOrMists() and unit == "player" and trigger.use_powertype and trigger.powertype == 26 then
+        AddUnitEventForEvents(result, nil, "ECLIPSE_DIRECTION_CHANGE")
+      end
       if trigger.use_powertype and trigger.powertype == 4 then
         if WeakAuras.IsRetail() then
           AddUnitEventForEvents(result, unit, "UNIT_POWER_POINT_CHARGE")
@@ -3750,9 +3753,6 @@ Private.event_prototypes = {
       end
       if WeakAuras.IsClassicOrTBCOrWrath() and trigger.use_showCost and unit == "player" then
         tinsert(result, "WA_UNIT_QUEUED_SPELL_CHANGED");
-      end
-      if WeakAuras.IsCataOrMists() and unit == "player" and trigger.use_powertype and trigger.powertype == 26 then
-        tinsert(result, "ECLIPSE_DIRECTION_CHANGE");
       end
       if WeakAuras.IsCataOrMists() and unit == "player" and trigger.use_powertype and trigger.powertype == 4 then
         Private.WatchCOMBO_TARGET_CHANGED()
