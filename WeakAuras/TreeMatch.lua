@@ -86,8 +86,7 @@ TreeMatcher = {
       if index == #matchers + 1 then
         cont(base, path)
       else
-        local next = matchers[index]
-        next(base, path, nextMatcher, index)
+        matchers[index](base, path, nextMatcher, index)
       end
     end
     nextMatcher(base, path, 0)

@@ -1424,6 +1424,11 @@ function WeakAuras.CreateTemplateView(Private, frame)
         data.triggers[i].untrigger = CopyTable(v.untrigger);
       end
     end
+
+    if (#data.triggers > 1) then
+      data.triggers.disjunctive = "any";
+      data.triggers.activeTriggerMode = -10;
+    end
   end
 
   local function addTrigger(data, item, subType)

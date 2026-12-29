@@ -2375,8 +2375,7 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit
-      AddWatchedUnits(unit, nil, trigger.use_unitisunit and trigger.unitisunit or nil)
+      AddWatchedUnits(trigger.unit, nil, trigger.use_unitisunit and trigger.unitisunit or nil)
     end,
     force_events = unitHelperFunctions.UnitChangedForceEvents,
     name = L["Unit Characteristics"],
@@ -3245,9 +3244,8 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit
       local includePets = trigger.use_includePets == true and trigger.includePets or nil
-      AddWatchedUnits(unit, includePets)
+      AddWatchedUnits(trigger.unit, includePets)
     end,
     force_events = unitHelperFunctions.UnitChangedForceEventsWithPets,
     name = L["Health"],
@@ -3911,8 +3909,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit
-          return (not trigger.use_powertype or trigger.powertype ~= 99) and unit == "player";
+          return (not trigger.use_powertype or trigger.powertype ~= 99) and trigger.unit == "player";
         end,
       },
       {
@@ -3921,8 +3918,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit
-          return WeakAuras.IsRetail() and unit == 'player' and trigger.use_powertype and trigger.powertype == 4
+          return WeakAuras.IsRetail() and trigger.unit == 'player' and trigger.use_powertype and trigger.powertype == 4
         end,
         hidden = not WeakAuras.IsRetail()
       },
@@ -3932,8 +3928,7 @@ Private.event_prototypes = {
         display = L["Charged Combo Points"],
         conditionType = "number",
         enable = function(trigger)
-          local unit = trigger.unit
-          return WeakAuras.IsRetail() and unit == 'player'and trigger.use_powertype and trigger.powertype == 4
+          return WeakAuras.IsRetail() and trigger.unit == 'player'and trigger.use_powertype and trigger.powertype == 4
         end,
         hidden = true,
         test = "true"
@@ -3957,8 +3952,7 @@ Private.event_prototypes = {
         conditionType = "select",
         store = true,
         enable = function(trigger)
-          local unit = trigger.unit
-          return WeakAuras.IsCataOrMists() and unit == "player" and trigger.use_powertype and trigger.powertype == 26
+          return WeakAuras.IsCataOrMists() and trigger.unit == "player" and trigger.use_powertype and trigger.powertype == 26
         end,
       },
       {
@@ -4243,8 +4237,7 @@ Private.event_prototypes = {
           return "back", type(state.cost) == "number" and state.cost;
         end,
         enable = function(trigger)
-          local unit = trigger.unit
-          return trigger.use_showCost and (not trigger.use_powertype or trigger.powertype ~= 99) and unit == "player";
+          return trigger.use_showCost and (not trigger.use_powertype or trigger.powertype ~= 99) and trigger.unit == "player";
         end
       },
       {
@@ -4256,8 +4249,7 @@ Private.event_prototypes = {
           return 0, 0
         end,
         enable = function(trigger)
-          local unit = trigger.unit
-          return WeakAuras.IsRetail() and unit == 'player' and trigger.use_powertype and trigger.powertype == 4 and trigger.use_showChargedComboPoints
+          return WeakAuras.IsRetail() and trigger.unit == 'player' and trigger.use_powertype and trigger.powertype == 4 and trigger.use_showChargedComboPoints
         end,
       },
     },
@@ -4290,8 +4282,7 @@ Private.event_prototypes = {
       return result
     end,
     loadFunc = function(trigger)
-      local unit = trigger.unit
-      AddWatchedUnits(unit)
+      AddWatchedUnits(trigger.unit)
     end,
     force_events = unitHelperFunctions.UnitChangedForceEvents,
     name = L["Alternate Power"],
@@ -5506,7 +5497,6 @@ Private.event_prototypes = {
         display = function(trigger)
           return function()
             local text = "";
-            local genericShowOn = trigger.genericShowOn
             local track = trigger.track
             if track == "charges" then
               text = L["Tracking Charge CDs"]
@@ -5539,7 +5529,7 @@ Private.event_prototypes = {
               text = text .. L["Disabled Spell Known Check"]
             end
 
-            if genericShowOn ~= "showOnReady" and track ~= "cooldown" then
+            if trigger.genericShowOn ~= "showOnReady" and track ~= "cooldown" then
               if trigger.use_trackcharge and trigger.trackcharge ~= "" then
                 if text ~= "" then text = text .. "; " end
                 text = text .. L["Tracking Charge %i"]:format(trigger.trackcharge)
@@ -8860,9 +8850,8 @@ Private.event_prototypes = {
       },
     },
     durationFunc = function(trigger)
-      local rune = trigger.rune
       if trigger.use_rune then
-        local startTime, duration = WeakAuras.GetRuneCooldown(rune)
+        local startTime, duration = WeakAuras.GetRuneCooldown(trigger.rune)
         return duration, startTime + duration
       else
         local numRunes = 0;
@@ -8885,21 +8874,19 @@ Private.event_prototypes = {
     end,
     nameFunc = function(trigger)
       if WeakAuras.IsWrathOrCataOrMists() then
-        local rune = trigger.rune
         local runeNames = { L["Blood"], L["Frost"], L["Unholy"], L["Death"] }
-        return runeNames[GetRuneType(rune)];
+        return runeNames[GetRuneType(trigger.rune)]
       end
     end,
     iconFunc = function(trigger)
       if WeakAuras.IsWrathOrCataOrMists() then
-        local rune = trigger.rune
         local runeIcons = {
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Blood",
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Frost",
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Unholy",
           "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-Death"
         };
-        return runeIcons[GetRuneType(rune)];
+        return runeIcons[GetRuneType(trigger.rune)]
       else
         return "Interface\\PlayerFrame\\UI-PlayerFrame-Deathknight-SingleRune";
       end
@@ -10210,8 +10197,7 @@ Private.event_prototypes = {
         type = "toggle",
         test = "true",
         enable = function(trigger)
-          local unit = trigger.unit
-          return unit == "player" and not trigger.use_inverse
+          return trigger.unit == "player" and not trigger.use_inverse
         end,
       },
       {
@@ -10272,8 +10258,7 @@ Private.event_prototypes = {
           return 0, latency
         end,
         enable = function(trigger)
-          local unit = trigger.unit
-          return trigger.use_showLatency and unit == "player"
+          return trigger.use_showLatency and trigger.unit == "player"
         end
       },
       {
@@ -11610,7 +11595,6 @@ Private.event_prototypes = {
     },
     name = L["Range Check"],
     init = function(trigger)
-      local unit = trigger.unit
       local ret = [=[
           local unit = %q;
           local min, max = WeakAuras.GetRange(unit, true);
@@ -11626,7 +11610,7 @@ Private.event_prototypes = {
           ret = ret .. "triggerResult = min >= " .. tostring(range).. "\n";
         end
       end
-      return ret:format(unit);
+      return ret:format(trigger.unit)
     end,
     statesParameter = "one",
     args = {

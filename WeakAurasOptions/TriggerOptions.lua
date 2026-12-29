@@ -492,11 +492,10 @@ do
             if moveFormat then
               for i = #replacements, 1, -1 do
                 local replacement = replacements[i]
-                local base = GetFromPath(data, formatBasePath)
-                if base then
-                  formatReplacements[base] = formatReplacements[base] or {}
-                  formatReplacements[base][formatPrefix] = formatReplacements[base][formatPrefix] or {}
-                  formatReplacements[base][formatPrefix][replacement.oldSymbol] = {
+                if formatBase then
+                  formatReplacements[formatBase] = formatReplacements[formatBase] or {}
+                  formatReplacements[formatBase][formatPrefix] = formatReplacements[formatBase][formatPrefix] or {}
+                  formatReplacements[formatBase][formatPrefix][replacement.oldSymbol] = {
                     formatBasePath = formatBasePath,
                     newSymbol = replacement.symbol
                   }
@@ -640,20 +639,18 @@ end
 local function ChangeIconSourceForTriggerDown(records, data, triggernum)
   local createRecord = function(iconSource, path)
     if iconSource == triggernum then
-      local payload = triggernum + 1
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = triggernum + 1
       })
     elseif iconSource == triggernum + 1 then
-      local payload = triggernum
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = triggernum
       })
     end
   end
@@ -665,20 +662,18 @@ end
 local function ChangeIconSourceForDeleteTrigger(records, data, triggernum)
   local createRecord = function(iconSource, path)
     if iconSource == triggernum then
-      local payload = -1
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = -1
       })
     elseif iconSource and iconSource > triggernum then
-      local payload = iconSource - 1
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = iconSource - 1
       })
     end
   end
@@ -690,12 +685,11 @@ end
 local function ChangeIconSourceForDuplicateTrigger(records, data, triggernum)
   local createRecord = function(iconSource, path)
     if iconSource and iconSource > triggernum then
-      local payload = iconSource + 1
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = iconSource + 1
       })
     end
   end
@@ -770,12 +764,11 @@ local function ChangeProgressSourceForDeleteTrigger(records, data, triggernum)
   local createRecord = function(check, path)
     if check[1] == triggernum then
       -- Automatic is a different index in regions vs subRegions
-      local payload = {path[1] == "subRegions" and -2 or -1, ""}
       tinsert(records, {
         uid = data.uid,
         actionType = "set",
         path = CopyTable(path),
-        payload = payload
+        payload = {path[1] == "subRegions" and -2 or -1, ""}
       })
     elseif check[1] and check[1] > triggernum then
       local payload = CopyTable(check)

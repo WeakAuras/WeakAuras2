@@ -266,16 +266,14 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           type = "toggle",
           width = WeakAuras.normalWidth,
           name = function(input)
-            local value = use
-            if(value == nil) then return arg.display;
-            elseif(value == false) then return "|cFFFF0000 "..L["Negator"].." "..arg.display.."|r";
+            if use == nil then return arg.display
+            elseif use == false then return "|cFFFF0000 "..L["Negator"].." "..arg.display.."|r"
             else return "|cFF00FF00"..arg.display.."|r"; end
           end,
           desc = arg.desc,
           get = function()
-            local value = use
-            if(value == nil) then return false;
-            elseif(value == false) then return "false";
+            if use == nil then return false
+            elseif use == false then return "false"
             else return "true"; end
           end,
           set = function(info, v)
@@ -284,8 +282,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
             if(v) then
               payload = true;
             else
-              local value = use
-              if(value == false) then
+              if(use == false) then
                 payload = nil
               else
                 payload = false
@@ -310,26 +307,24 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
           name = arg.display,
           desc = function()
             if arg.multiNoSingle or arg.desc then return arg.desc end
-            local v = use
-            if(v == true) then
+            if use == true then
               return L["Multiselect single tooltip"];
-            elseif(v == false) then
+            elseif use == false then
               return L["Multiselect multiple tooltip"];
             else
               return L["Multiselect ignored tooltip"];
             end
           end,
           get = function()
-            local value = use
             if arg.multiNoSingle then
-              if value == nil then
+              if use == nil then
                 return false;
               else
                 return "false"
               end
             else
-              if(value == nil) then return false;
-              elseif(value == false) then return "false";
+              if use == nil then return false
+              elseif use == false then return "false"
               else return "true"; end
             end
           end,
@@ -356,8 +351,7 @@ function OptionsPrivate.ConstructOptions(prototype, data, startorder, triggernum
               if v then
                 payload = true
               else
-                local value = use
-                if(value == false) then
+                if use == false then
                   payload = nil
                 else
                   payload = false

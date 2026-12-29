@@ -154,7 +154,7 @@ TimeMachine:RegisterEffect("sortDisplayButtons", function()
 end, 4, true, true)
 
 TimeMachine:RegisterEffect("updateThumbnail", function(uid, data)
-  WeakAuras.UpdateThumbnail(Private.GetDataByUID(uid))
+  WeakAuras.UpdateThumbnail(data)
 end, 5, true)
 
 TimeMachine.sub:AddSubscriber("Step", {
