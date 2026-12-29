@@ -6995,7 +6995,6 @@ Private.event_prototypes = {
             ]])
           elseif WeakAuras.IsRetail() then
             table.insert(ret, [[
-              local index
               local rank = 0
             ]])
           else
@@ -7074,16 +7073,16 @@ Private.event_prototypes = {
         if (trigger.herotalent.multi) then
           table.insert(ret, [[
             local heroActive = true
-            local index
           ]])
           for index, value in pairs(trigger.herotalent.multi) do
             table.insert(ret, ([[
               local talentId = %s
               local shouldBeActive = %s
               if talentId then
-                activeName, activeIcon, _, rank = WeakAuras.GetTalentById(talentId)
+                local heroRank
+                activeName, activeIcon, _, heroRank = WeakAuras.GetTalentById(talentId)
                 if activeName ~= nil then
-                  if ((rank and rank > 0) ~= shouldBeActive) then
+                  if ((heroRank and heroRank > 0) ~= shouldBeActive) then
                     heroActive = false
                   end
                 end
@@ -7335,7 +7334,7 @@ Private.event_prototypes = {
             local active = false;
             local activeIcon;
             local activeName
-            local talentId
+            local spellId
             local _
           ]])
           for index in pairs(trigger.talent.multi) do
