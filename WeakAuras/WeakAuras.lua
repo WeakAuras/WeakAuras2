@@ -289,6 +289,7 @@ local importing = false;
 -- squelches actions and sounds from auras. is used e.g. to prevent lots of actions/sounds from triggering
 -- on login or after closing the options dialog
 local squelch_actions = true;
+local lastLoadedByUID = {}
 local in_loading_screen = false;
 
 -- Load functions, keyed on id
@@ -1379,6 +1380,7 @@ loadedFrame:SetScript("OnEvent", function(self, event, ...)
       db.iconCache = nil;
       db.iconHash = nil;
       db.tempIconCache = nil;
+      db.lastLoaded = nil;
       db.dynamicIconCache = db.dynamicIconCache or {};
 
       db.displays = db.displays or {};
@@ -1386,7 +1388,6 @@ loadedFrame:SetScript("OnEvent", function(self, event, ...)
       db.features = db.features or {}
       db.migrationCutoff = db.migrationCutoff or 730
       db.historyCutoff = db.historyCutoff or 730
-      db.lastLoaded = {}
 
       Private.SyncParentChildRelationships();
       local isFirstUIDValidation = db.dbVersion == nil or db.dbVersion < 26;
@@ -1510,7 +1511,7 @@ function Private.SquelchingActions(uid)
 
   local data = Private.GetDataByUID(uid)
   if data.information.squelchOnLoad then
-    local lastLoaded = db.lastLoaded[uid]
+    local lastLoaded = lastLoadedByUID[uid]
     if lastLoaded and GetTime() - lastLoaded < 0.5 then
       return true
     end
@@ -2061,7 +2062,7 @@ function Private.LoadDisplays(toLoad, ...)
   for id in pairs(toLoad) do
     local data = WeakAuras.GetData(id)
     local uid = data.uid
-    db.lastLoaded[uid] = currentTime
+    lastLoadedByUID[uid] = currentTime
     Private.RegisterForGlobalConditions(uid);
     triggerState[id].triggers = {};
     triggerState[id].activationTime = {}
@@ -2233,7 +2234,7 @@ function WeakAuras.Delete(data)
   end
 
   db.displays[id] = nil;
-  db.lastLoaded[uid] = nil
+  lastLoadedByUID[uid] = nil
 
   Private.DeleteAuraEnvironment(id)
   triggerState[id] = nil;
