@@ -995,31 +995,12 @@ local function CreateTalentCache()
 
   Private.talent_types_specific[player_class] = Private.talent_types_specific[player_class] or {};
 
-  if WeakAuras.IsClassicOrCata() then
-    for tab = 1, GetNumTalentTabs() do
-      for num_talent = 1, GetNumTalents(tab) do
-        local talentName, talentIcon = Private.ExecEnv.GetTalentInfo(tab, num_talent);
-        local talentId = (tab - 1) * MAX_NUM_TALENTS + num_talent
-        if (talentName and talentIcon) then
-          Private.talent_types_specific[player_class][talentId] = "|T"..talentIcon..":0|t "..talentName
-        end
-      end
-    end
-  elseif WeakAuras.IsTBCOrWrathOrMists() then
-    -- unused
-  else
-    local spec = GetSpecialization()
-    Private.talent_types_specific[player_class][spec] = Private.talent_types_specific[player_class][spec] or {};
-
-    for tier = 1, Constants.TalentTierConstants.MAX_TALENT_TIERS do
-      for column = 1, Constants.TalentConsts.NumTalentColumns do
-        -- Get name and icon info for the current talent of the current class and save it
-        local _, talentName, talentIcon = Private.ExecEnv.GetTalentInfo(tier, column, 1)
-        local talentId = (tier-1)*3+column
-        -- Get the icon and name from the talent cache and record it in the table that will be used by WeakAurasOptions
-        if (talentName and talentIcon) then
-          Private.talent_types_specific[player_class][spec][talentId] = "|T"..talentIcon..":0|t "..talentName
-        end
+  for tab = 1, GetNumTalentTabs() do
+    for num_talent = 1, GetNumTalents(tab) do
+      local talentName, talentIcon = Private.ExecEnv.GetTalentInfo(tab, num_talent);
+      local talentId = (tab - 1) * MAX_NUM_TALENTS + num_talent
+      if (talentName and talentIcon) then
+        Private.talent_types_specific[player_class][talentId] = "|T"..talentIcon..":0|t "..talentName
       end
     end
   end
@@ -1359,9 +1340,8 @@ loadedFrame:RegisterEvent("PLAYER_ENTERING_WORLD");
 loadedFrame:RegisterEvent("LOADING_SCREEN_ENABLED");
 loadedFrame:RegisterEvent("LOADING_SCREEN_DISABLED");
 if WeakAuras.IsRetail() then
-  loadedFrame:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED");
   loadedFrame:RegisterEvent("PLAYER_PVP_TALENT_UPDATE");
-else
+elseif WeakAuras.IsClassicOrCata() then
   loadedFrame:RegisterEvent("CHARACTER_POINTS_CHANGED");
   loadedFrame:RegisterEvent("SPELLS_CHANGED");
 end
@@ -1443,7 +1423,9 @@ loadedFrame:SetScript("OnEvent", function(self, event, ...)
         if remainingSquelch > 0 then
           timer:ScheduleTimer(function() squelch_actions = false; end, remainingSquelch); -- No sounds while loading
         end
-        CreateTalentCache() -- It seems that GetTalentInfo might give info about whatever class was previously being played, until PLAYER_ENTERING_WORLD
+        if WeakAuras.IsClassicOrCata() then
+          CreateTalentCache() -- It seems that GetTalentInfo might give info about whatever class was previously being played, until PLAYER_ENTERING_WORLD
+        end
         Private.InitializeEncounterAndZoneLists()
       end
       if isInitialLogin or isReloadingUi then
@@ -1451,7 +1433,7 @@ loadedFrame:SetScript("OnEvent", function(self, event, ...)
       end
     elseif(event == "PLAYER_PVP_TALENT_UPDATE") then
       callback = CreatePvPTalentCache;
-    elseif(event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "CHARACTER_POINTS_CHANGED" or event == "SPELLS_CHANGED") then
+    elseif(event == "CHARACTER_POINTS_CHANGED" or event == "SPELLS_CHANGED") then
       callback = CreateTalentCache;
     elseif(event == "PLAYER_REGEN_ENABLED") then
       callback = function()
