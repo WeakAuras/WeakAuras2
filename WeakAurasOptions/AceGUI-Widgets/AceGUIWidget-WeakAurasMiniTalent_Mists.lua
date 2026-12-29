@@ -5,7 +5,7 @@ if not WeakAuras.IsLibsOK() then
   return
 end
 
-local widgetType, widgetVersion = "WeakAurasMiniTalent", 2
+local widgetType, widgetVersion = "WeakAurasMiniTalent", 3
 local AceGUI = LibStub and LibStub("AceGUI-3.0", true)
 if not AceGUI or (AceGUI:GetWidgetVersion(widgetType) or 0) >= widgetVersion then
   return
@@ -123,8 +123,6 @@ local function TalentFrame_Update(self)
         button:Hide()
       else
         local icon, tier, column, spellId = unpack(data)
-        button.tier = tier
-        button.column = column
         button:SetNormalTexture(icon)
         button.spellId = spellId
         button:UpdateTexture()
@@ -236,8 +234,6 @@ local function Constructor()
   for i = 1, MAX_NUM_TALENTS do
     local button = CreateTalentButton(talentFrame)
     button.index = i
-    button.tier = math.ceil(i / 3)
-    button.column = (i - 1) % 3 + 1
     table.insert(buttons, button)
   end
 
@@ -279,7 +275,6 @@ local function Constructor()
     buttons = buttons,
     toggle = toggle,
     saveSize = {
-      fullWidth = finalWidth,
       fullHeight = finalHeight,
       collapsedRowHeight = (buttonSizePadded + 5) * scale,
     },

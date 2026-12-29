@@ -7,7 +7,7 @@ if not WeakAuras.IsLibsOK() then
   return
 end
 
-local widgetType, widgetVersion = "WeakAurasMiniTalent", 6
+local widgetType, widgetVersion = "WeakAurasMiniTalent", 7
 local AceGUI = LibStub and LibStub("AceGUI-3.0", true)
 if not AceGUI or (AceGUI:GetWidgetVersion(widgetType) or 0) >= widgetVersion then
   return
@@ -134,8 +134,6 @@ local function TalentFrame_Update(self)
           local name = OptionsPrivate.Private.ExecEnv.GetTalentInfo(button.tab, talentId)
           WeakAuras.prettyPrint("Please report on WeakAuras Discord:\nspell missing", button.tab, tier, column, name)
         end
-        button.tier = tier
-        button.column = column
         button:SetNormalTexture(icon)
         button.spellId = spellId
         button:UpdateTexture()
@@ -321,7 +319,6 @@ local function Constructor()
     toggle = toggle,
     backgrounds = backgrounds,
     saveSize = {
-      fullWidth = finalWidth,
       fullHeight = finalHeight,
       collapsedRowHeight = (buttonSizePadded + 5) * scale,
     },
