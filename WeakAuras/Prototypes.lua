@@ -4289,7 +4289,7 @@ Private.event_prototypes = {
     init = function(trigger)
       local ret = [=[
         unit = string.lower(unit)
-        local unitname, realm = WeakAuras.UnitNameWithRealm(unit)
+        local unitname, unitrealm = WeakAuras.UnitNameWithRealm(unit)
         local smart = %s
       ]=]
 
