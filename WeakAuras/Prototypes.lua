@@ -11464,7 +11464,7 @@ Private.event_prototypes = {
     init = function(trigger)
       local ret = "local activeIcon\n";
       if (trigger.use_behavior) then
-        ret = [[
+        ret = ret .. [[
             local inverse = %s
             local check_behavior = %s
             local name, i, active, behavior, _
