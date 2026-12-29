@@ -5531,7 +5531,7 @@ Private.event_prototypes = {
             end
 
             if trigger.genericShowOn ~= "showOnReady" and track ~= "cooldown" then
-              if trigger.use_trackcharge and trigger.trackcharge ~= "" then
+              if trigger.use_trackcharge and tonumber(trigger.trackcharge) then
                 if text ~= "" then text = text .. "; " end
                 text = text .. L["Tracking Charge %i"]:format(trigger.trackcharge)
               end
