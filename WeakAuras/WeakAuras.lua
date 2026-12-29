@@ -709,13 +709,15 @@ local function singleTest(arg, trigger, use, name, value, operator, use_exact, c
       -- The multiNoSingle mode only differs for data.load.talent#, where on classic
       -- we don't use the mini talent.
       if use == true then
-        trigger["use_"..name] = false
-        trigger[name] = trigger[name] or {}
-        trigger[name].multi = {};
-        if trigger[name].single ~= nil then
-          trigger[name].multi[trigger[name].single] = true;
-          trigger[name].single = nil
+        use = false
+        value = trigger[name] or {}
+        value.multi = {}
+        if value.single ~= nil then
+          value.multi[value.single] = true
+          value.single = nil
         end
+        trigger["use_"..name] = use
+        trigger[name] = value
       end
     end
     if(use == false) then -- multi selection
