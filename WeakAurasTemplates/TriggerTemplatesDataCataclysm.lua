@@ -1540,27 +1540,6 @@ local function handleItem(item)
       item.load.use_talent = true;
     end
   end
-  if (item.pvptalent) then
-    item.load = item.load or {};
-    item.load.use_pvptalent = true;
-    item.load.pvptalent = {
-      single = item.pvptalent,
-      multi = {};
-    }
-  end
-  if (item.covenant) then
-    item.load = item.load or {}
-    item.load.use_covenant = true
-    item.load.covenant = {
-      single = item.covenant,
-      multi = {}
-    }
-  end
-  if (item.bonusItemId) then
-    item.load = item.load or {}
-    item.load.use_item_bonusid_equipped = true
-    item.load.item_bonusid_equipped = tostring(item.bonusItemId)
-  end
   -- form field is lazy handled by a usable condition
   if item.form then
     item.usable = true

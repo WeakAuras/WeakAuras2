@@ -753,6 +753,7 @@ end
 
 ---@type fun(data: auraData, parent: Option?)
 local function pasteOptions(data, parent)
+  --- @type actionRecord[]
   local records = {}
   for child in OptionsPrivate.Private.TraverseLeafsOrAura(data) do
     local reference = parent and parent.references[child.id]
@@ -774,7 +775,16 @@ local function pasteOptions(data, parent)
       local index = #childOptions + 1
       local collapsePath = CopyTable(path)
       tinsert(collapsePath, index)
-      OptionsPrivate.SetCollapsed(child.id, "author", collapsePath, false)
+      tinsert(records, {
+        actionType = "collapseSet",
+        payload = {
+          id = child.id,
+          namespace = "author",
+          path = collapsePath,
+          value = false
+        }
+      })
+
       tinsert(records, {
         uid = child.uid,
         actionType = "insert",
@@ -827,12 +837,22 @@ local function up(data, options, index)
           })
         end
       end
-      OptionsPrivate.MoveCollapseDataUp(id, "author", path)
+      OptionsPrivate.Private.TimeMachine:Append({
+        actionType = "collapseMoveUp",
+        payload = {
+          id = id,
+          namespace = "author",
+          path = path
+        }
+      })
+
+      local swapPath = CopyTable(path)
+      tremove(swapPath)
 
       OptionsPrivate.Private.TimeMachine:Append({
         uid = childData.uid,
         actionType = "swap",
-        path = expandSubOptionsPath(path),
+        path = expandSubOptionsPath(swapPath),
         payload = {optionID, optionID - 1}
       })
     end
@@ -875,11 +895,23 @@ local function down(data, options, index)
           })
         end
       end
-      OptionsPrivate.MoveCollapseDataDown(id, "author", path)
+
+      OptionsPrivate.Private.TimeMachine:Append({
+        actionType = "collapseMoveDown",
+        payload = {
+          id = id,
+          namespace = "author",
+          path = path
+        }
+      })
+
+      local swapPath = CopyTable(path)
+      tremove(swapPath)
+
       OptionsPrivate.Private.TimeMachine:Append({
         uid = childData.uid,
         actionType = "swap",
-        path = expandSubOptionsPath(path),
+        path = expandSubOptionsPath(swapPath),
         payload = {optionID, optionID + 1}
       })
     end
@@ -924,7 +956,17 @@ local function duplicate(data, options, index)
         }
       })
       path[#path + 1] = optionID + 1 -- this data is being regenerated very soon
-      OptionsPrivate.InsertCollapsed(id, "author", path, false)
+
+      OptionsPrivate.Private.TimeMachine:Append({
+        actionType = "collapseInsert",
+        payload = {
+          id = id,
+          namespace = "author",
+          path = path,
+          value = false
+        }
+      })
+
     end
     OptionsPrivate.Private.TimeMachine:Commit()
   end
@@ -956,7 +998,7 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
 
   local collapsed = false
   for id, optionData in pairs(option.references) do
-    if OptionsPrivate.IsCollapsed(id, "author", optionData.path, true) then
+    if OptionsPrivate.Private.IsCollapsed(id, "author", optionData.path, true) then
       collapsed = true
       break
     end
@@ -991,7 +1033,7 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
     width = WeakAuras.doubleWidth - buttonWidth,
     func = function()
       for id, optionData in pairs(option.references) do
-        OptionsPrivate.SetCollapsed(id, "author", optionData.path, not collapsed)
+        OptionsPrivate.Private.SetCollapsed(id, "author", optionData.path, not collapsed)
       end
       WeakAuras.ClearAndUpdateOptions(data.id, true)
     end,
@@ -1015,11 +1057,30 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
         if groupData then
           local childGroup = groupData.options[groupData.index]
           -- move collapse data around
-          local collapsed = OptionsPrivate.IsCollapsed(id, "author", optionData.path, true)
-          OptionsPrivate.RemoveCollapsed(id, "author", optionData.path)
+          local collapsed = OptionsPrivate.Private.IsCollapsed(id, "author", optionData.path, true)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseRemove",
+            payload = {
+              id = id,
+              namespace = "author",
+              path = optionData.path,
+            }
+          })
+
           local collapsePath = CopyTable(groupData.path)
           tinsert(collapsePath, #childGroup.subOptions + 1)
-          OptionsPrivate.InsertCollapsed(id, "author", collapsePath, collapsed)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseInsert",
+            payload = {
+              id = id,
+              namespace = "author",
+              path = collapsePath,
+              value = collapsed
+            }
+          })
+
           -- and now move option data around
           local childOption = CopyTable(optionData.options[optionData.index])
           childOption.key = ensureUniqueKey(childOption.key, "In", childGroup.subOptions)
@@ -1063,11 +1124,30 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
         if groupData then
           local childGroup = groupData.options[groupData.index]
           -- move collapse data around
-          local collapsed = OptionsPrivate.IsCollapsed(id, "author", optionData.path, true)
-          OptionsPrivate.RemoveCollapsed(id, "author", optionData.path)
+          local collapsed = OptionsPrivate.Private.IsCollapsed(id, "author", optionData.path, true)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseRemove",
+            payload = {
+              id = id,
+              namespace = "author",
+              path = optionData.path,
+            }
+          })
+
           local collapsePath = CopyTable(groupData.path)
           tinsert(collapsePath, 1)
-          OptionsPrivate.InsertCollapsed(id, "author", collapsePath, collapsed)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseInsert",
+            payload = {
+              id = id,
+              namespace = "author",
+              path = collapsePath,
+              value = collapsed
+            }
+          })
+
           -- and now move option data around
           local childOption = CopyTable(optionData.options[optionData.index])
           childOption.key = ensureUniqueKey(childOption.key, "In", childGroup.subOptions)
@@ -1112,10 +1192,29 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
         local path = CopyTable(optionData.path)
         local parent = optionData.parent
         local parentOptions = parent and parent.references[id].options or optionData.data.authorOptions
-        local collapsed = OptionsPrivate.IsCollapsed(id, "author", optionData.path, true)
-        OptionsPrivate.RemoveCollapsed(id, "author", optionData.path)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(id, "author", optionData.path, true)
+
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "collapseRemove",
+          payload = {
+            id = id,
+            namespace = "author",
+            path = optionData.path,
+          }
+        })
+
         path[#path] = nil
-        OptionsPrivate.InsertCollapsed(id, "author", path, collapsed)
+
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "collapseInsert",
+          payload = {
+            id = id,
+            namespace = "author",
+            path = path,
+            value = collapsed
+          }
+        })
+
         if parent and parent.groupType == "array" then
           local dereferencedParent = parent.references[id].options[parent.references[id].index]
           if dereferencedParent.nameSource == optionData.index then
@@ -1184,11 +1283,29 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
         local collapsePath = CopyTable(optionData.path)
         local parent = optionData.parent
         local parentOptions = parent and parent.references[id].options or optionData.data.authorOptions
-        local collapsed = OptionsPrivate.IsCollapsed(id, "author", optionData.path, true)
-        OptionsPrivate.RemoveCollapsed(id, "author", optionData.path)
+        local collapsed = OptionsPrivate.Private.IsCollapsed(id, "author", optionData.path, true)
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "collapseRemove",
+          payload = {
+            id = id,
+            namespace = "author",
+            path = optionData.path
+          }
+        })
+
         collapsePath[#collapsePath] = nil
         collapsePath[#collapsePath] = collapsePath[#collapsePath] + 1
-        OptionsPrivate.InsertCollapsed(id, "author", collapsePath, collapsed)
+
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "collapseInsert",
+          payload = {
+            id = id,
+            namespace = "author",
+            path = collapsePath,
+            value = collapsed
+          }
+        })
+
         if parent and parent.groupType == "array" then
           local dereferencedParent = parent.references[id].options[parent.references[id].index]
           if dereferencedParent.nameSource == optionData.index then
@@ -1314,7 +1431,16 @@ local function addAuthorModeOption(options, args, data, order, prefix, i)
         local optionIndex = optionData.index
         local childData = optionData.data
         local parent = optionData.parent
-        OptionsPrivate.RemoveCollapsed(id, "author", optionData.path)
+
+        OptionsPrivate.Private.TimeMachine:Append({
+          actionType = "collapseRemove",
+          payload = {
+            id = id,
+            namespace = "author",
+            path = optionData.path
+          }
+        })
+
         local path = CopyTable(optionData.path)
         path[#path] = nil
         OptionsPrivate.Private.TimeMachine:Append({
@@ -2282,8 +2408,17 @@ typeControlAdders = {
             path = expandPath(optionData.path, "collapse"),
             payload = value,
           })
-          -- TODO: make undo/redo across options like this also set collapsed value
-          OptionsPrivate.SetCollapsed(id, "config", optionData.path, value)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseSet",
+            payload = {
+              id = id,
+              namespace = "config",
+              path = optionData.path,
+              value = value
+            }
+          })
+
         end
         OptionsPrivate.Private.TimeMachine:Commit()
       end,
@@ -2540,7 +2675,17 @@ typeControlAdders = {
           })
 
           path[#path + 1] = j
-          OptionsPrivate.SetCollapsed(id, "author", path, false)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseSet",
+            payload = {
+              id = id,
+              namespace = "author",
+              path = path,
+              value = false
+            }
+          })
+
         end
         OptionsPrivate.Private.TimeMachine:Commit()
       end
@@ -2599,7 +2744,7 @@ local function addUserModeOption(options, args, data, order, prefix, i)
         defaultCollapsed = option.collapse
       end
       for id, optionData in pairs(option.references) do
-        if OptionsPrivate.IsCollapsed(id, "config", optionData.path, defaultCollapsed) then
+        if OptionsPrivate.Private.IsCollapsed(id, "config", optionData.path, defaultCollapsed) then
           collapsed = true
           break
         end
@@ -2611,7 +2756,7 @@ local function addUserModeOption(options, args, data, order, prefix, i)
         width = WeakAuras.doubleWidth,
         func = function()
           for id, optionData in pairs(option.references) do
-            OptionsPrivate.SetCollapsed(id, "config", optionData.path, not collapsed)
+            OptionsPrivate.Private.SetCollapsed(id, "config", optionData.path, not collapsed)
           end
           WeakAuras.ClearAndUpdateOptions(data.id, true)
         end,
@@ -3296,7 +3441,7 @@ local function allChoicesAreDefault(option, config, id, path)
       path[#path] = nil
     end
     if option.useCollapse then
-      local isCollapsed = OptionsPrivate.IsCollapsed(id, "config", path, option.collapse)
+      local isCollapsed = OptionsPrivate.Private.IsCollapsed(id, "config", path, option.collapse)
       if isCollapsed ~= option.collapse then
         return false
       end
@@ -3385,7 +3530,17 @@ function OptionsPrivate.GetAuthorOptions(data)
               }
             }
           })
-          OptionsPrivate.SetCollapsed(child.id, "author", i, false)
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseSet",
+            payload = {
+              id = child.id,
+              namespace = "author",
+              path = i,
+              value = false
+            }
+          })
+
         end
         OptionsPrivate.Private.TimeMachine:Commit()
       end
@@ -3426,7 +3581,15 @@ function OptionsPrivate.GetAuthorOptions(data)
             path = {"config"},
             payload = {}, -- config validation in Add() will set all the needed keys to their defaults
           })
-          OptionsPrivate.ResetCollapsed(child.id, "config")
+
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "collapseResetData",
+            payload = {
+              id = child.id,
+              namespace = "config"
+            }
+          })
+
         end
         OptionsPrivate.Private.TimeMachine:Commit()
       end,

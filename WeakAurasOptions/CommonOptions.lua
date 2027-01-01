@@ -113,15 +113,15 @@ local function addCollapsibleHeader(options, key, input, order, isGroupTab)
 
   if not isCollapsed then
     isCollapsed = function()
-      return OptionsPrivate.IsCollapsed("collapse", "region", key, defaultCollapsed)
+      return OptionsPrivate.Private.IsCollapsed(nil, "region", key, defaultCollapsed)
     end
   end
 
   if not setCollapsed then
     setCollapsed = function(info, button, secondCall)
       if not notcollapsable and not secondCall then
-        local isCollapsed = OptionsPrivate.IsCollapsed("collapse", "region", key, defaultCollapsed)
-        OptionsPrivate.SetCollapsed("collapse", "region", key, not isCollapsed)
+        local isCollapsed = OptionsPrivate.Private.IsCollapsed(nil, "region", key, defaultCollapsed)
+        OptionsPrivate.Private.SetCollapsed(nil, "region", key, not isCollapsed)
       end
     end
   end
@@ -1011,6 +1011,7 @@ end
 
 local function CreateSetAll(subOption, getAll)
   return function(data, info, ...)
+    -- pauseOptionsProcessing can be deleted once everything is timemachined.
     OptionsPrivate.Private.pauseOptionsProcessing(true);
     local suspended = OptionsPrivate.Private.PauseAllDynamicGroups()
     local before = getAll(data, info, ...)
@@ -1052,7 +1053,7 @@ local function CreateSetAll(subOption, getAll)
 
     OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
     OptionsPrivate.Private.pauseOptionsProcessing(false);
-    OptionsPrivate.Private.ScanForLoads();
+    OptionsPrivate.Private.ScanForLoads(nil, true);
     OptionsPrivate.SortDisplayButtons(nil, true);
     OptionsPrivate.UpdateOptions()
   end
@@ -1060,7 +1061,6 @@ end
 
 local function CreateSetAllTimeMachine(subOption, getAll)
   return function(data, info, ...)
-    OptionsPrivate.Private.pauseOptionsProcessing(true);
     OptionsPrivate.Private.TimeMachine:StartTransaction()
     local suspended = OptionsPrivate.Private.PauseAllDynamicGroups()
     local before = getAll(data, info, ...)
@@ -1100,15 +1100,15 @@ local function CreateSetAllTimeMachine(subOption, getAll)
       end
     end
 
-    OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
-    OptionsPrivate.Private.pauseOptionsProcessing(false);
-
     OptionsPrivate.Private.TimeMachine:Commit()
+
+    OptionsPrivate.Private.ResumeAllDynamicGroups(suspended)
   end
 end
 
 local function CreateExecuteAll(subOption)
   return function(data, info, button)
+    OptionsPrivate.Private.TimeMachine:StartTransaction()
     local secondCall = nil
     for child in OptionsPrivate.Private.TraverseLeafs(data) do
       local childOptions = OptionsPrivate.EnsureOptions(child, subOption)
@@ -1127,7 +1127,7 @@ local function CreateExecuteAll(subOption)
         secondCall = true
       end
     end
-    WeakAuras.ClearAndUpdateOptions(data.id)
+    OptionsPrivate.Private.TimeMachine:Commit()
   end
 end
 
@@ -1295,14 +1295,14 @@ end
 
 local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, group)
   local metaOrder = 99
-  local function IsParentDynamicGroup()
+  local function IsParentDynamicGroup(data)
     if data.parent then
       local parentData = WeakAuras.GetData(data.parent)
       return parentData and parentData.regionType == "dynamicgroup"
     end
   end
 
-  local function IsGroupByFrame()
+  local function IsGroupByFrame(data)
     return data.regionType == "dynamicgroup" and data.useAnchorPerUnit
   end
 
@@ -1341,7 +1341,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Anchored To"],
       order = 70,
       hidden = function()
-        return IsParentDynamicGroup() or IsGroupByFrame()
+        return IsParentDynamicGroup(data) or IsGroupByFrame(data)
       end,
       values = (data.regionType == "group" or data.regionType == "dynamicgroup")
                 and OptionsPrivate.Private.anchor_frame_types_group
@@ -1361,7 +1361,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
         return data.anchorFrameParent or data.anchorFrameParent == nil;
       end,
       hidden = function()
-        return not IsGroupByFrame() and (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsParentDynamicGroup());
+        return not IsGroupByFrame(data) and (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsParentDynamicGroup(data));
       end,
     },
     anchorFrameSpaceOne = {
@@ -1371,7 +1371,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 72,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return IsParentDynamicGroup() or not (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsGroupByFrame())
+        return IsParentDynamicGroup(data) or not (data.anchorFrameType == "SCREEN" or data.anchorFrameType == "UIPARENT" or data.anchorFrameType == "MOUSE" or IsGroupByFrame(data))
       end,
     },
     -- Input field to select frame to anchor on
@@ -1381,7 +1381,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Frame"],
       order = 73,
       hidden = function()
-        if (IsParentDynamicGroup() or IsGroupByFrame()) then
+        if (IsParentDynamicGroup(data) or IsGroupByFrame(data)) then
           return true;
         end
         return not (data.anchorFrameType == "SELECTFRAME")
@@ -1394,7 +1394,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["Choose"],
       order = 74,
       hidden = function()
-        if (IsParentDynamicGroup() or IsGroupByFrame()) then
+        if (IsParentDynamicGroup(data) or IsGroupByFrame(data)) then
           return true;
         end
         return not (data.anchorFrameType == "SELECTFRAME")
@@ -1408,7 +1408,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       width = WeakAuras.normalWidth,
       name = L["Anchor"],
       order = 75,
-      hidden = IsParentDynamicGroup,
+      hidden = function() return IsParentDynamicGroup(data) end,
       values = OptionsPrivate.Private.point_types,
       disabled = disableSelfPoint,
       control = "WeakAurasAnchorButtons",
@@ -1428,10 +1428,10 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 76,
       hidden = function()
         if (data.parent) then
-          if IsGroupByFrame() then
+          if IsGroupByFrame(data) then
             return false
           end
-          if IsParentDynamicGroup() then
+          if IsParentDynamicGroup(data) then
             return true
           end
           return data.anchorFrameType == "SCREEN" or data.anchorFrameType == "MOUSE";
@@ -1448,14 +1448,14 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       name = L["To Group's"],
       order = 77,
       hidden = function()
-        if IsGroupByFrame() then
+        if IsGroupByFrame(data) then
           return true
         end
         if (data.anchorFrameType ~= "SCREEN") then
           return true;
         end
         if (data.parent) then
-          return IsParentDynamicGroup();
+          return IsParentDynamicGroup(data);
         end
         return true;
       end,
@@ -1471,7 +1471,7 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 78,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return not (data.anchorFrameType == "MOUSE") or IsParentDynamicGroup();
+        return not (data.anchorFrameType == "MOUSE") or IsParentDynamicGroup(data);
       end
     },
     xOffset = {
@@ -1528,14 +1528,14 @@ local function PositionOptions(id, data, _, hideWidthHeight, disableSelfPoint, g
       order = 82,
       image = function() return "", 0, 0 end,
       hidden = function()
-        return not (data.anchorFrameType ~= "SCREEN" or data.anchorFrameType ~= "UIPARENT" or IsParentDynamicGroup());
+        return not (data.anchorFrameType ~= "SCREEN" or data.anchorFrameType ~= "UIPARENT" or IsParentDynamicGroup(data));
       end
     },
   };
 
   OptionsPrivate.commonOptions.AddCodeOption(positionOptions, data, L["Custom Anchor"], "custom_anchor",
                       "https://github.com/WeakAuras/WeakAuras2/wiki/Custom-Code-Blocks#custom-anchor-function",
-                      71.5, function() return not(data.anchorFrameType == "CUSTOM" and not IsParentDynamicGroup() and not IsGroupByFrame()) end,
+                      71.5, function(data) return not(data.anchorFrameType == "CUSTOM" and not IsParentDynamicGroup(data) and not IsGroupByFrame(data)) end,
                       {"customAnchor"}, false, { setOnParent = group })
   return positionOptions;
 end
@@ -1960,14 +1960,30 @@ local function GetCustomCode(data, path)
   return data;
 end
 
+--- Opens the text editor for all picked auras for which the option isn't hidden
+local function OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, timeMachine)
+  local pickedData = OptionsPrivate.GetPickedDisplay()
+  local paths = {}
+  if options.setOnParent then
+    paths[pickedData.id] = path
+  else
+    for child in OptionsPrivate.Private.TraverseLeafsOrAura(pickedData) do
+      if not hiddenFunc(child) then
+        paths[child.id] = path
+      end
+    end
+  end
+  OptionsPrivate.OpenTextEditor(pickedData, paths, encloseInFunction, options.reloadOptions, options.setOnParent,
+                                url, options.validator, timeMachine)
+end
+
 local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hiddenFunc, path, encloseInFunction, options)
   options = options and CopyTable(options) or {}
   options.extraFunctions = options.extraFunctions or {};
   tinsert(options.extraFunctions, 1, {
     buttonLabel = L["Expand"],
     func = function()
-      OptionsPrivate.OpenTextEditor(OptionsPrivate.GetPickedDisplay(), path, encloseInFunction, options.multipath,
-                                    options.reloadOptions, options.setOnParent, url, options.validator)
+      OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, true)
     end
   });
 
@@ -1977,7 +1993,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
     name = name,
     order = order,
     multiline = true,
-    hidden = hiddenFunc,
+    hidden = function() return hiddenFunc(data) end,
     control = "WeakAurasMultiLineEditBox",
     arg = {
       extraFunctions = options.extraFunctions,
@@ -1989,10 +2005,6 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
         path = path,
         payload = v
       })
-
-      if (options.extraSetFunction) then
-        options.extraSetFunction();
-      end
     end,
     get = function(info)
       return GetCustomCode(data, path);
@@ -2002,7 +2014,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
   args[prefix .. "_customError"] = {
     type = "description",
     name = function()
-      if hiddenFunc() then
+      if hiddenFunc(data) then
         return "";
       end
 
@@ -2030,7 +2042,7 @@ local function AddCodeOptionTimeMachine(args, data, name, prefix, url, order, hi
     width = WeakAuras.doubleWidth,
     order = order + 0.002,
     hidden = function()
-      if (hiddenFunc()) then
+      if (hiddenFunc(data)) then
         return true;
       end
 
@@ -2067,8 +2079,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
   tinsert(options.extraFunctions, 1, {
     buttonLabel = L["Expand"],
     func = function()
-      OptionsPrivate.OpenTextEditor(OptionsPrivate.GetPickedDisplay(), path, encloseInFunction, options.multipath,
-                                    options.reloadOptions, options.setOnParent, url, options.validator)
+      OpenCodeEditor(hiddenFunc, path, encloseInFunction, url, options, false)
     end
   });
 
@@ -2078,7 +2089,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
     name = name,
     order = order,
     multiline = true,
-    hidden = hiddenFunc,
+    hidden = function() return hiddenFunc(data) end,
     control = "WeakAurasMultiLineEditBox",
     arg = {
       extraFunctions = options.extraFunctions,
@@ -2093,9 +2104,6 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
 
       subdata[path[#path]] = v;
       WeakAuras.Add(data);
-      if (options.extraSetFunction) then
-        options.extraSetFunction();
-      end
       if (options.reloadOptions) then
         OptionsPrivate.ClearOptions(data.id)
       end
@@ -2108,7 +2116,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
   args[prefix .. "_customError"] = {
     type = "description",
     name = function()
-      if hiddenFunc() then
+      if hiddenFunc(data) then
         return "";
       end
 
@@ -2136,7 +2144,7 @@ local function AddCodeOption(args, data, name, prefix, url, order, hiddenFunc, p
     width = WeakAuras.doubleWidth,
     order = order + 0.002,
     hidden = function()
-      if (hiddenFunc()) then
+      if (hiddenFunc(data)) then
         return true;
       end
 
@@ -2187,16 +2195,33 @@ local function AddCommonTriggerOptions(options, data, triggernum, doubleWidth)
       return trigger.type
     end,
     set = function(info, v)
-      trigger.type = v;
+      --- @type actionRecord[]
+      local records = {}
+      tinsert(records, {
+          actionType = "set",
+          uid = data.uid,
+          path = {"triggers", triggernum, "trigger", "type"},
+          payload = v,
+          effects = {"updateThumbnail"}
+      })
+
+      local effectiveEvent = trigger.event
+
       local prototype = trigger.event and OptionsPrivate.Private.event_prototypes[trigger.event];
       if OptionsPrivate.Private.event_categories[v] and OptionsPrivate.Private.event_categories[v].default then
         if not prototype or prototype.type ~= v then
-          trigger.event = OptionsPrivate.Private.event_categories[v].default
+          effectiveEvent = OptionsPrivate.Private.event_categories[v].default
+          tinsert(records, {
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", "event"},
+            payload = effectiveEvent
+          })
         end
       end
-      WeakAuras.Add(data);
-      WeakAuras.UpdateThumbnail(data);
-      WeakAuras.ClearAndUpdateOptions(data.id);
+
+      OptionsPrivate.Private.SetDefaultsForTrigger(data, triggernum, v, effectiveEvent, records)
+      OptionsPrivate.Private.TimeMachine:AppendMany(records)
     end,
   }
 end
@@ -2220,34 +2245,57 @@ local function AddTriggerGetterSetter(options, data, triggernum)
     if type(option) == "table" and not option.set then
       if option.type == "multiselect" then
         option.set = function(info, index, value)
-          if type(trigger[key]) ~= "table" then
-            trigger[key] = {}
-          end
+          local payload
           if value ~= nil then
             if value then
-              trigger[key][index] = true
+              payload = true
             else
-              trigger[key][index] = nil
+              payload = nil
             end
           else
-            if trigger[key][index] then
-              trigger[key][index] = nil
+            if type(trigger[key]) == "table" and trigger[key][index] then
+              payload = nil
             else
-              trigger[key][index] = true
+              payload = true
             end
           end
-          if next(trigger[key]) == nil then
-            trigger[key] = nil
-          end
 
-          WeakAuras.Add(data)
-          WeakAuras.ClearAndUpdateOptions(data.id)
+          if payload == nil
+            -- If the current value is not a table, or an otherwise empty table, delete it
+            and (type(trigger[key]) ~= "table" or next(trigger[key]) == nil or next(trigger[key], (next(trigger[key]))) == nil)
+          then
+            OptionsPrivate.Private.TimeMachine:Append({
+              actionType = "set",
+              uid = data.uid,
+              path = {"triggers", triggernum, "trigger", key},
+              payload = nil
+            })
+          else
+            if type(trigger[key]) ~= "table" then
+              OptionsPrivate.Private.TimeMachine:Append({
+                actionType = "set",
+                uid = data.uid,
+                path = {"triggers", triggernum, "trigger", key},
+                payload = { [index] = payload }
+              })
+            else
+              OptionsPrivate.Private.TimeMachine:Append({
+                actionType = "set",
+                uid = data.uid,
+                path = {"triggers", triggernum, "trigger", key, index},
+                payload = payload
+              })
+            end
+          end
         end
       else
         option.set = function(info, v)
-          trigger[key] = v
-          WeakAuras.Add(data)
-          WeakAuras.ClearAndUpdateOptions(data.id)
+          OptionsPrivate.Private.TimeMachine:Append({
+            actionType = "set",
+            uid = data.uid,
+            path = {"triggers", triggernum, "trigger", key},
+            payload = v
+          })
         end
       end
     end

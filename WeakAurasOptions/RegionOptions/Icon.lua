@@ -9,7 +9,7 @@ local L = WeakAuras.L
 
 local function createOptions(id, data)
   local hiddenIconExtra = function()
-    return OptionsPrivate.IsCollapsed("icon", "icon", "iconextra", true);
+    return OptionsPrivate.Private.IsCollapsed(nil, "icon", "iconextra", true);
   end
   local indentWidth = 0.15
 
@@ -111,14 +111,14 @@ local function createOptions(id, data)
       width = WeakAuras.doubleWidth,
       order = 7,
       image = function()
-        local collapsed = OptionsPrivate.IsCollapsed("icon", "icon", "iconextra", true);
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "icon", "iconextra", true);
         return collapsed and "collapsed" or "expanded"
       end,
       imageWidth = 15,
       imageHeight = 15,
       func = function(info, button)
-        local collapsed = OptionsPrivate.IsCollapsed("icon", "icon", "iconextra", true);
-        OptionsPrivate.SetCollapsed("icon", "icon", "iconextra", not collapsed);
+        local collapsed = OptionsPrivate.Private.IsCollapsed(nil, "icon", "iconextra", true);
+        OptionsPrivate.Private.SetCollapsed(nil, "icon", "iconextra", not collapsed);
       end,
       arg = {
         expanderName = "icon"

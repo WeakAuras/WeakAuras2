@@ -102,7 +102,7 @@ clipboard.pasteMenuEntry = {
     end
 
     WeakAuras.FillOptions()
-    OptionsPrivate.Private.ScanForLoads({[clipboard.current.id] = true});
+    OptionsPrivate.Private.ScanForLoads({[clipboard.current.id] = true}, true);
     OptionsPrivate.SortDisplayButtons(nil, true);
     WeakAuras.PickDisplay(clipboard.current.id);
     WeakAuras.UpdateThumbnail(clipboard.current);
@@ -1347,7 +1347,7 @@ local methods = {
   end,
   ["Expand"] = function(self, reloadTooltip)
     self.expand:Enable();
-    OptionsPrivate.SetCollapsed(self.data.id, "displayButton", "", false)
+    OptionsPrivate.Private.SetCollapsed(self.data.id, "displayButton", "", false)
     self.expand:SetNormalTexture("Interface\\BUTTONS\\UI-MinusButton-Up.blp");
     self.expand:SetPushedTexture("Interface\\BUTTONS\\UI-MinusButton-Down.blp");
     self.expand.title = L["Collapse"];
@@ -1361,7 +1361,7 @@ local methods = {
   end,
   ["Collapse"] = function(self, reloadTooltip)
     self.expand:Enable();
-    OptionsPrivate.SetCollapsed(self.data.id, "displayButton", "", true)
+    OptionsPrivate.Private.SetCollapsed(self.data.id, "displayButton", "", true)
     self.expand:SetNormalTexture("Interface\\BUTTONS\\UI-PlusButton-Up.blp");
     self.expand:SetPushedTexture("Interface\\BUTTONS\\UI-PlusButton-Down.blp");
     self.expand.title = L["Expand"];
@@ -1377,7 +1377,7 @@ local methods = {
     self.expand.func = func;
   end,
   ["GetExpanded"] = function(self)
-    return not OptionsPrivate.IsCollapsed(self.data.id, "displayButton", "", true)
+    return not OptionsPrivate.Private.IsCollapsed(self.data.id, "displayButton", "", true)
   end,
   ["DisableExpand"] = function(self)
     if self.expand.disabled then

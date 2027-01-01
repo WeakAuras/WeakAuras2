@@ -158,9 +158,13 @@ Private.frames = {}
 --- | "UNITFRAME"
 --- | "CUSTOM"
 
---- @class triggerData
---- @field buffShowOn string
---- @field debuffType string
+--- @class globalTriggerData The triggers table
+--- @field activeTriggerMode number
+
+
+--- @class triggerData -- Each trigger
+--- @field buffShowOn string?
+--- @field debuffType string?
 --- @field essence number?
 --- @field event string|nil
 --- @field instance_size table|nil
@@ -178,6 +182,8 @@ Private.frames = {}
 --- @field use_alwaystrue boolean|nil
 --- @field use_ignoreoverride boolean|nil
 --- @field use_showOn boolean|nil
+
+--- @class untriggerData
 
 ---@class prototypeDataArgs
 ---@field name string
@@ -207,19 +213,20 @@ Private.frames = {}
 
 --- @class triggerUntriggerData
 --- @field trigger triggerData
---- @field untrigger triggerData
+--- @field untrigger untriggerData
 
 --- @class conditionCheck
 --- @field variable string
 --- @field trigger number
 --- @field checks conditionCheck[]|nil
 
---- @class conditionChanges
+--- @class conditionChange
 --- @field property string
+--- @field value any
 
 --- @class conditionData
 --- @field check conditionCheck
---- @field changes conditionChanges
+--- @field changes conditionChange[]
 
 --- @class subRegionData
 
@@ -327,7 +334,8 @@ Private.frames = {}
 --- @field scale number?
 --- @field selfPoint AnchorPoint
 --- @field subRegions subRegionData?
---- @field triggers triggerUntriggerData[]
+--- @field triggers triggerUntriggerData[]|globalTriggerData
+--- @field uid uid
 --- @field url string?
 --- @field useLimit boolean?
 --- @field xOffset number?

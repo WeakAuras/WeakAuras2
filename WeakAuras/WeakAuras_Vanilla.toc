@@ -34,6 +34,7 @@ DefaultOptions.lua
 # Core files
 SubscribableObject.lua
 Features.lua
+TreeMatch.lua
 TimeMachine.lua
 Types_Vanilla.lua
 Types.lua
@@ -59,6 +60,7 @@ AuraWarnings.lua
 AuraEnvironment.lua
 AuraEnvironmentWrappedSystems.lua
 DebugLog.lua
+CollapsedOptions.lua
 
 # Region support
 RegionTypes\SmoothStatusBarMixin.lua

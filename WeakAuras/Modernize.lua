@@ -2499,6 +2499,121 @@ function Private.Modernize(data, oldSnapshot)
     end
   end
 
+  if data.internalVersion < 91 then
+    local oldFirstTriggerStub = {
+      trigger = {
+        type = "aura2",
+        names = {},
+        event = "Health",
+        subeventPrefix = "SPELL",
+        subeventSuffix = "_CAST_START",
+        spellIds = {},
+        unit = "player",
+        debuffType = "HELPFUL",
+      },
+      untrigger = {}
+    }
+
+    data.triggers = data.triggers or {}
+    if not data.controlledChildren then
+      data.triggers[1] = data.triggers[1] or {}
+      Private.validate(data.triggers[1], oldFirstTriggerStub)
+    end
+
+    -- Set Defaults into triggers, that previously didn't have them
+    local toAdjust = {
+      ["Unit Characteristics"] = {
+        unit = "target"
+      },
+      ["Health"] = {
+        unit = "player"
+      },
+      ["Power"] = {
+        unit = "player"
+      },
+      ["Alternate Power"] = {
+        unit = "player"
+      },
+      ["Threat Situation"] = {
+        unit = "target"
+      },
+      ["Cast"] = {
+        unit = "player"
+      },
+      ["Range Check"] = {
+        unit = "target"
+      },
+      ["Cooldown Progress (Spell)"] = {
+        spellName = "",
+        genericShowOn = "showOnCooldown",
+        track = "auto"
+      },
+      ["Cooldown Ready (Spell)"] = {
+        spellName = "",
+      },
+      ["Cooldown Progress (Item)"] = {
+        itemName = "",
+        genericShowOn = "showOnCooldown"
+      },
+      ["Cooldown Progress (Equipment Slot)"] = {
+        genericShowOn = "showOnCooldown"
+      },
+      ["Cooldown Ready (Item)"] = {
+        itemName = "",
+      },
+      ["Charges Changed"] = {
+        spellName = ""
+      },
+      ["Swing Timer"] = {
+        hand = "main"
+      },
+      ["Action Usable"] = {
+        spellName = ""
+      },
+      ["Item Count"] = {
+        itemName = ""
+      },
+      ["Weapon Enchant"] = {
+        showOn = "showOnActive",
+        weapon = "main"
+      },
+      ["Evoker Essence"] = {
+        essence = 1
+      },
+      ["Item Equipped"] = {
+        itemName = ""
+      },
+      ["Crowd Controlled"] = {
+        controlType = "STUN",
+        interruptSchool = 1
+      },
+      ["Death Knight Rune"] = {
+        rune = 0,
+      }
+
+    }
+    for _, triggerData in ipairs(data.triggers) do
+      local trigger = triggerData.trigger
+      if Private.category_event_prototype[trigger.type] then
+        local defaults = toAdjust[trigger.event]
+        if defaults then
+          for property, default in pairs(defaults) do
+            local existingIsTable = type(trigger[property]) == "table"
+            local defaultIsTable = type(default) == "table"
+
+            if trigger[property] == nil or existingIsTable ~= defaultIsTable then
+              if type(default) == "table" then
+                trigger[property] = CopyTable(default)
+              else
+                trigger[property] = default
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
   data.internalVersion = max(data.internalVersion or 0, WeakAuras.InternalVersion())
 end
 
