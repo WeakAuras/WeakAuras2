@@ -41,6 +41,7 @@ Features.lua
 TreeMatch.lua
 TimeMachine.lua
 Types_Wrath.lua
+Talents_Wrath.lua
 Types.lua
 Prototypes.lua
 Profiling.lua
