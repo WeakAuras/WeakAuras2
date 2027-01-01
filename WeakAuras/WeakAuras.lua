@@ -1900,6 +1900,9 @@ end
 if WeakAuras.IsMists() then
   loadFrame:RegisterEvent("PET_BATTLE_OPENING_START");
   loadFrame:RegisterEvent("PET_BATTLE_CLOSE");
+  loadFrame:RegisterEvent("GLYPH_ADDED")
+  loadFrame:RegisterEvent("GLYPH_REMOVED")
+  loadFrame:RegisterEvent("GLYPH_UPDATED")
 end
 loadFrame:RegisterEvent("GROUP_ROSTER_UPDATE");
 loadFrame:RegisterEvent("ZONE_CHANGED");
