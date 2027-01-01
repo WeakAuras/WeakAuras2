@@ -2588,7 +2588,7 @@ function Private.Modernize(data, oldSnapshot)
         interruptSchool = 1
       },
       ["Death Knight Rune"] = {
-        rune = 1,
+        rune = 0,
       }
 
     }
