@@ -308,6 +308,47 @@ Validate load order by inspecting the `.toc` files and by loading the addon
 in the affected clients. Do not say a check passed unless you ran it or
 GitHub reports it as passed.
 
+### Changes to triggers
+
+`ConstructFunction` in `WeakAuras/GenericTrigger.lua` turns an entry of
+`WeakAuras/Prototypes.lua` and the settings of an aura into the source of a Lua
+function. Luacheck sees only strings in the prototype, so CI does not find
+mistakes in that function. After a change to a prototype, to
+`ConstructFunction`, or to the helpers that build tests, check the generated
+code, not only the prototype.
+
+An argument is used in the generated function by its name. With `store`, the
+function runs `state.<name> = <name>`. Its value must come from `init`, from
+`init = "arg"`, or from a local of the same name in the code that the `init` of
+the prototype returns. Otherwise Lua reads a global that does not exist. That
+raises no error: a filter never matches, or a stored value stays empty.
+
+1. Get the source before and after the change, and compare the two. Every
+   string passes through `Private.LoadFunction`, except the scan function of
+   aura triggers, which `WeakAuras/BuffTrigger2.lua` passes to `loadstring`.
+   Wrap `Private.LoadFunction` in a harness that loads the real addon files, or
+   print the result of `ConstructFunction` in the client and remove the print
+   afterwards. Do not assemble the code by hand.
+2. Generate each variant that the change can affect: each changed setting off,
+   on, and with each operator, settings that `enable` or `init` depend on, and
+   single and group units. Repeat this for every client that has the trigger.
+   The end of `WeakAuras/Prototypes.lua` removes some triggers per client.
+3. Check that each variant compiles. Then save each one to a file and run
+   `luacheck --no-config --std none --codes <file>`:
+   - Each global that is read (`W113`) must exist on that client. Look for
+     names that look like a local or like an argument of the trigger.
+   - A global that is written (`W111`) is a missing `local`.
+   - A local that no variant uses is often harmless, but next to an undefined
+     name it usually shows a renamed or misspelled variable.
+4. Run the trigger with values that match and with values that do not. For each
+   new or changed argument with `store`, check that the state has the value,
+   that the text replacement `%<name>` shows it, and that its condition
+   matches.
+
+`WeakAuras/WeakAuras.lua` has a separate `ConstructFunction` for the load
+conditions, and `WeakAuras/BossMods.lua` contains more prototypes. The same
+checks apply to both.
+
 ## Git and review
 
 - Start a focused topic branch from current `main`.
